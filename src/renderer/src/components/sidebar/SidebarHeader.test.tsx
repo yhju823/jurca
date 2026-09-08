@@ -263,7 +263,7 @@ describe('SidebarHeader', () => {
     })
 
     expect(container.querySelector('[data-sidebar-section-title="projects"]')?.textContent).toBe(
-      'Projects'
+      'AI Development HQ'
     )
 
     mockState.groupBy = 'workspace-status'
@@ -271,7 +271,7 @@ describe('SidebarHeader', () => {
       root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
     })
     expect(container.querySelector('[data-sidebar-section-title="workspaces"]')?.textContent).toBe(
-      'Workspaces'
+      'AI Development HQ'
     )
   })
 

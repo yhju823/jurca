@@ -16,6 +16,7 @@ import { useShortcutLabel } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { AgentSessionHistoryIcon } from './agent-session-history-icon'
 import type { ActivityBarItem } from './activity-bar-buttons'
+import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]
@@ -64,13 +65,13 @@ export function useRightSidebarActivityItems({
       {
         id: 'explorer',
         icon: Files,
-        title: translate('auto.components.right.sidebar.index.8bc2bbc3a0', 'Explorer'),
+        title: officeVocabulary.explorer(),
         shortcut: explorerShortcut === 'Unassigned' ? '' : explorerShortcut
       },
       {
         id: 'vault',
         icon: AgentSessionHistoryIcon,
-        title: translate('auto.components.right.sidebar.index.aiVaultSessionHistory', 'Agents'),
+        title: officeVocabulary.summary(),
         shortcut: ''
       },
       {
@@ -93,14 +94,14 @@ export function useRightSidebarActivityItems({
       {
         id: 'source-control',
         icon: GitBranch,
-        title: translate('auto.components.right.sidebar.index.0314901467', 'Source Control'),
+        title: officeVocabulary.changes(),
         shortcut: sourceControlShortcut === 'Unassigned' ? '' : sourceControlShortcut,
         gitOnly: true
       },
       {
         id: 'checks',
         icon: ListChecks,
-        title: translate('auto.components.right.sidebar.index.83a10e3c44', 'Checks'),
+        title: officeVocabulary.gitStatus(),
         shortcut: checksShortcut === 'Unassigned' ? '' : checksShortcut,
         gitOnly: true
       },

@@ -17761,5 +17761,43 @@
     "title": "Orca keeps failing to load",
     "stalledMessage": "The app window stopped responding while reloading after a crash.",
     "crashLoopMessage": "The app window crashed repeatedly and stopped reloading automatically."
+  },
+  "company": {
+    "office": {
+      "app": "AI Development HQ",
+      "project": "Branch Office · Project",
+      "workspace": "Workspace · Workspace",
+      "session": "Meeting Room · Session",
+      "coordinator": "Team Lead · Coordinator",
+      "worker": "Team Member · Worker",
+      "explorer": "File Tree",
+      "changes": "Changed Files",
+      "summary": "Work Summary",
+      "gitStatus": "Git Status",
+      "usage": "HQ usage",
+      "noUsage": "Usage information unavailable",
+      "noData": "No information",
+      "unmeasurable": "Not measurable",
+      "used": "used",
+      "reset": "Resets",
+      "rooms": "{{value0}} rooms",
+      "roomsWithActive": "{{value0}} rooms · {{value1}} working",
+      "workerCount": "{{value0}} team members",
+      "agentState": {
+        "working": "Working",
+        "monitoring": "Monitoring background tasks",
+        "waiting": "Waiting for instruction",
+        "review": "Awaiting review",
+        "idle": "Idle",
+        "unverifiable": "No recent update",
+        "blocked": "Blocked",
+        "permission": "Needs attention",
+        "question": "Question",
+        "done": "Done",
+        "error": "Error",
+        "interrupted": "Interrupted",
+        "failed": "Failed"
+      }
+    }
   }
 }

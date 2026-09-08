@@ -8,6 +8,7 @@ import { Popover, PopoverAnchor, PopoverArrow, PopoverContent } from '@/componen
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Sparkles, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 
 type SidebarHeaderProps = {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
@@ -36,10 +37,28 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const acknowledgeIntro = React.useCallback(() => {
     void updateSettings?.({ agentsSidebarIntroShown: true })
   }, [updateSettings])
-  const sidebarTitle =
-    groupBy === 'repo'
-      ? translate('dashboard.sidebar.projects', 'Projects')
-      : translate('dashboard.sidebar.workspaces', 'Workspaces')
+  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
+  const agentStatusByPaneKey = useAppStore((s) => s.agentStatusByPaneKey)
+  const roomCount = Object.values(worktreesByRepo ?? {}).reduce(
+    (count, rows) => count + rows.length,
+    0
+  )
+  const activeRoomCount = React.useMemo(() => {
+    const activeRooms = new Set<string>()
+    for (const entry of Object.values(agentStatusByPaneKey ?? {})) {
+      if (entry?.state === 'working' && entry.worktreeId) {
+        activeRooms.add(entry.worktreeId)
+      }
+    }
+    return activeRooms.size
+  }, [agentStatusByPaneKey])
+  const roomSummary =
+    roomCount > 0
+      ? officeVocabulary.roomSummary(
+          roomCount,
+          Object.keys(agentStatusByPaneKey ?? {}).length > 0 ? activeRoomCount : undefined
+        )
+      : null
   const activityLabel = translate(
     agentsViewActive ? 'dashboard.sidebar.closeActivity' : 'dashboard.sidebar.openActivity',
     agentsViewActive ? 'Turn off activity view' : 'View activity'
@@ -48,12 +67,17 @@ const SidebarHeader = React.memo(function SidebarHeader({
   return (
     <div className="mt-2 flex h-8 min-w-0 items-center justify-between gap-1.5 px-2">
       <div className="flex min-w-0 items-center gap-1">
-        <span
-          className="select-none pl-2 pr-0.5 text-xs font-semibold text-muted-foreground/80"
-          data-sidebar-section-title={groupBy === 'repo' ? 'projects' : 'workspaces'}
-        >
-          {sidebarTitle}
-        </span>
+        <div className="min-w-0 pl-2">
+          <span
+            className="block truncate text-xs font-semibold text-muted-foreground/80"
+            data-sidebar-section-title={groupBy === 'repo' ? 'projects' : 'workspaces'}
+          >
+            {officeVocabulary.app()}
+          </span>
+          {roomSummary ? (
+            <span className="block truncate text-[11px] text-muted-foreground">{roomSummary}</span>
+          ) : null}
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Popover

@@ -3,6 +3,7 @@ import { Activity, CircleCheck, CircleDashed } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AgentQuestionIcon } from '@/components/AgentQuestionIcon'
 import { AgentWorkingSpinner } from '@/components/AgentWorkingSpinner'
+import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 import {
   StateIndicatorTooltip,
   type StateIndicatorTooltipSide
@@ -44,28 +45,7 @@ export type AgentDotState =
 
 /** Return the accessible label shared by every visual agent-state marker. */
 export function agentStateLabel(state: AgentDotState): string {
-  switch (state) {
-    case 'working':
-      return 'Working'
-    case 'monitoring':
-      return 'Monitoring background tasks'
-    case 'blocked':
-      return 'Blocked'
-    case 'waiting':
-      return 'Waiting for input'
-    case 'interrupted':
-      return 'Interrupted'
-    case 'failed':
-      return 'Failed'
-    case 'done':
-      return 'Done'
-    case 'idle':
-      return 'Idle'
-    case 'unverifiable':
-      return 'No recent update'
-    case 'permission':
-      return 'Needs attention'
-  }
+  return officeVocabulary.state(state)
 }
 
 type Props = {

@@ -15097,5 +15097,43 @@
       "action": "에이전트 사용해 보기",
       "hiddenToast": "에이전트 탭이 숨겨졌습니다. 설정 → 실험 기능에서 다시 활성화하세요."
     }
+  },
+  "company": {
+    "office": {
+      "app": "AI 개발 본부",
+      "project": "지사 사무실 · Project",
+      "workspace": "업무 공간 · Workspace",
+      "session": "회의실 · Session",
+      "coordinator": "팀장 · Coordinator",
+      "worker": "팀원 · Worker",
+      "explorer": "파일 트리",
+      "changes": "변경 파일",
+      "summary": "작업 요약",
+      "gitStatus": "Git 상태",
+      "usage": "본부 사용량",
+      "noUsage": "사용량 정보 없음",
+      "noData": "정보 없음",
+      "unmeasurable": "측정 불가",
+      "used": "사용",
+      "reset": "초기화",
+      "rooms": "{{value0}}개 회의실",
+      "roomsWithActive": "{{value0}}개 회의실 · {{value1}}개 근무 중",
+      "workerCount": "팀원 {{value0}}명",
+      "agentState": {
+        "working": "근무 중 · Working",
+        "monitoring": "근무 중 · Monitoring background tasks",
+        "waiting": "지시 대기 · Waiting for input",
+        "review": "검토 대기",
+        "idle": "검토 대기 · Idle",
+        "unverifiable": "검토 대기 · No recent update",
+        "blocked": "질문 있음 · Blocked",
+        "permission": "질문 있음 · Needs attention",
+        "question": "질문 있음",
+        "done": "완료 · Done",
+        "error": "오류",
+        "interrupted": "오류 · Interrupted",
+        "failed": "오류 · Failed"
+      }
+    }
   }
 }

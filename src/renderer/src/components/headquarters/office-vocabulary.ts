@@ -1,0 +1,65 @@
+import { translate } from '@/i18n/i18n'
+
+export type OfficeAgentState =
+  | 'working'
+  | 'monitoring'
+  | 'blocked'
+  | 'waiting'
+  | 'interrupted'
+  | 'failed'
+  | 'done'
+  | 'idle'
+  | 'unverifiable'
+  | 'permission'
+
+export const officeVocabulary = {
+  app: () => translate('company.office.app', 'AI Development HQ'),
+  project: () => translate('company.office.project', 'Branch Office · Project'),
+  workspace: () => translate('company.office.workspace', 'Team Space · Workspace'),
+  session: () => translate('company.office.session', 'Meeting Room · Session'),
+  coordinator: () => translate('company.office.coordinator', 'Team Lead · Coordinator'),
+  worker: () => translate('company.office.worker', 'Team Member · Worker'),
+  explorer: () => translate('company.office.explorer', 'File Tree'),
+  changes: () => translate('company.office.changes', 'Changed Files'),
+  summary: () => translate('company.office.summary', 'Work Summary'),
+  gitStatus: () => translate('company.office.gitStatus', 'Git Status'),
+  usage: () => translate('company.office.usage', 'HQ usage'),
+  noUsage: () => translate('company.office.noUsage', 'Usage information unavailable'),
+  noData: () => translate('company.office.noData', 'No information'),
+  unmeasurable: () => translate('company.office.unmeasurable', 'Not measurable'),
+  used: () => translate('company.office.used', 'used'),
+  reset: () => translate('company.office.reset', 'Resets'),
+  roomSummary: (roomCount: number, activeCount?: number): string =>
+    activeCount === undefined
+      ? translate('company.office.rooms', '{{value0}} rooms', { value0: roomCount })
+      : translate('company.office.roomsWithActive', '{{value0}} rooms · {{value1}} working', {
+          value0: roomCount,
+          value1: activeCount
+        }),
+  workerCount: (count: number): string =>
+    translate('company.office.workerCount', '{{value0}} team members', { value0: count }),
+  state: (state: OfficeAgentState): string => {
+    switch (state) {
+      case 'working':
+        return translate('company.office.agentState.working', 'Working')
+      case 'monitoring':
+        return translate('company.office.agentState.monitoring', 'Monitoring background tasks')
+      case 'waiting':
+        return translate('company.office.agentState.waiting', 'Waiting for input')
+      case 'idle':
+        return translate('company.office.agentState.idle', 'Idle')
+      case 'unverifiable':
+        return translate('company.office.agentState.unverifiable', 'No recent update')
+      case 'blocked':
+        return translate('company.office.agentState.blocked', 'Blocked')
+      case 'permission':
+        return translate('company.office.agentState.permission', 'Needs attention')
+      case 'done':
+        return translate('company.office.agentState.done', 'Done')
+      case 'interrupted':
+        return translate('company.office.agentState.interrupted', 'Interrupted')
+      case 'failed':
+        return translate('company.office.agentState.failed', 'Failed')
+    }
+  }
+}
