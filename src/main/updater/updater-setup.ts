@@ -136,7 +136,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
       return
     }
     // Jurca is an independently packaged build; never let it contact Orca's update service.
-    if (app.getName().toLowerCase() === 'jurca') {
+    if (app.getName?.().toLowerCase() === 'jurca') {
       return
     }
 
