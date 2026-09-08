@@ -1,12 +1,12 @@
 {
-  "name": "orca",
+  "name": "jurca",
   "version": "1.4.197",
-  "description": "Next-gen IDE for parallel agentic development",
-  "homepage": "https://github.com/stablyai/orca",
+  "description": "AI development headquarters for parallel agentic development",
+  "homepage": "https://github.com/yhju823/jurca",
   "author": "stablyai",
   "bin": {
-    "orca": "./out/cli/index.js",
-    "orca-dev": "./config/scripts/orca-dev.mjs"
+    "jurca": "./out/cli/index.js",
+    "jurca-dev": "./config/scripts/orca-dev.mjs"
   },
   "main": "./out/main/index.js",
   "scripts": {

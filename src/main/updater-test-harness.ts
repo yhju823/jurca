@@ -26,6 +26,7 @@ type AutoUpdaterMock = {
 
 type AppMock = {
   isPackaged: boolean
+  getName: Mock<() => string>
   getVersion: Mock<() => string>
   on: Mock<(event: string, handler: (...args: unknown[]) => void) => AppMock>
   emit: (event: string, ...args: unknown[]) => void
@@ -198,6 +199,7 @@ export function createUpdaterMocks(): UpdaterMocks {
 
   const appMock: AppMock = {
     isPackaged: true,
+    getName: vi.fn(() => 'Orca'),
     getVersion: vi.fn(() => '1.0.51'),
     on: appOn,
     emit: appEmit,
@@ -281,6 +283,8 @@ export function createUpdaterMocks(): UpdaterMocks {
     nativeUpdaterMock.on.mockReset()
     browserWindowMock.getAllWindows.mockReset()
     browserWindowMock.getAllWindows.mockReturnValue([])
+    appMock.getName.mockReset()
+    appMock.getName.mockReturnValue('Orca')
     appMock.getVersion.mockReset()
     appMock.getVersion.mockReturnValue('1.0.51')
     appMock.quit.mockReset()

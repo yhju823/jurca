@@ -135,6 +135,10 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     if (is.dev) {
       return
     }
+    // Jurca is an independently packaged build; never let it contact Orca's update service.
+    if (app.getName().toLowerCase() === 'jurca') {
+      return
+    }
 
     const autoUpdater = this.getAutoUpdater()
     autoUpdater.autoDownload = false
@@ -155,7 +159,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     if (this.activeUpdateSource === 'release') {
       autoUpdater.setFeedURL({
         provider: 'generic',
-        url: 'https://github.com/stablyai/orca/releases/latest/download'
+        url: 'https://github.com/yhju823/jurca/releases/latest/download'
       })
     }
     if (this.autoUpdaterInitialized) {
