@@ -306,7 +306,7 @@ describe.skipIf(process.platform === 'win32')('CLI command filesystem races', ()
     const homePath = join(root, 'home')
     const commandDirectory = join(homePath, '.local', 'bin')
     const resourcesPath = join(root, 'resources')
-    const launcherPath = join(resourcesPath, 'bin', 'orca-ide')
+    const launcherPath = join(resourcesPath, 'bin', 'jurca-ide')
     const legacyPath = join(commandDirectory, 'orca')
     const managedLegacyTarget = join(resourcesPath, 'bin', 'orca')
     const foreignTarget = join(root, 'foreign-orca')
@@ -322,7 +322,7 @@ describe.skipIf(process.platform === 'win32')('CLI command filesystem races', ()
       isPackaged: true,
       userDataPath: join(root, 'user-data'),
       resourcesPath,
-      execPath: join(root, 'orca-ide'),
+      execPath: join(root, 'jurca-ide'),
       appPath: join(root, 'resources', 'app.asar'),
       homePath,
       processPathEnv: commandDirectory
@@ -338,7 +338,7 @@ describe.skipIf(process.platform === 'win32')('CLI command filesystem races', ()
     const homePath = join(root, 'home')
     const commandDirectory = join(homePath, '.local', 'bin')
     const resourcesPath = join(root, 'resources')
-    const launcherPath = join(resourcesPath, 'bin', 'orca-ide')
+    const launcherPath = join(resourcesPath, 'bin', 'jurca-ide')
     const legacyPath = join(commandDirectory, 'orca')
     const managedTarget = join(resourcesPath, 'bin', 'orca')
     const foreignTarget = join(root, 'foreign-orca')
@@ -374,7 +374,7 @@ describe.skipIf(process.platform === 'win32')('CLI command filesystem races', ()
       isPackaged: true,
       userDataPath: join(root, 'user-data'),
       resourcesPath,
-      execPath: join(root, 'orca-ide'),
+      execPath: join(root, 'jurca-ide'),
       appPath: join(root, 'resources', 'app.asar'),
       homePath,
       processPathEnv: commandDirectory

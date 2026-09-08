@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Symlinks the orca-dev wrapper into /usr/local/bin so the dev CLI is
+// Symlinks the jurca-dev wrapper into /usr/local/bin so the dev CLI is
 // available globally after `pnpm run build:cli`.
 import { existsSync, lstatSync, readlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -9,7 +9,7 @@ const scriptDir = import.meta.dirname
 const source = path.join(scriptDir, 'orca-dev.mjs')
 
 const commandPath =
-  process.platform === 'darwin' || process.platform === 'linux' ? '/usr/local/bin/orca-dev' : null
+  process.platform === 'darwin' || process.platform === 'linux' ? '/usr/local/bin/jurca-dev' : null
 
 if (!commandPath) {
   console.log('[orca-dev] Skipping global symlink (unsupported platform).')

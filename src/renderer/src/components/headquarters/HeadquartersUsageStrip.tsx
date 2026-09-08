@@ -82,7 +82,7 @@ function ProviderUsageCard({
   return (
     <Card
       data-provider={provider.provider}
-      className="w-[320px] min-w-[320px] flex-none gap-1.5 rounded-lg border-border/70 bg-card/80 px-3 py-2 shadow-none"
+      className="w-full min-w-[240px] max-w-[320px] flex-1 gap-1.5 rounded-lg border-border/70 bg-card/80 px-3 py-2 shadow-none"
     >
       <div className="flex items-start gap-2">
         <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground">

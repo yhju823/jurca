@@ -141,7 +141,7 @@ describe('electron-builder config', () => {
         }),
         expect.objectContaining({
           from: 'native/windows-cli-launcher/.build/orca.exe',
-          to: 'bin/orca.exe'
+          to: 'bin/jurca.exe'
         })
       ])
     )
@@ -158,7 +158,7 @@ describe('electron-builder config', () => {
   })
 
   // Why: the Windows CLI shim is delivered only via extraResources to
-  // resources/bin/orca.cmd (beside the native resources/bin/orca.exe). If the
+  // resources/bin/jurca.cmd (beside the native resources/bin/jurca.exe). If the
   // source tree is also packed into app.asar it gets extracted by
   // asarUnpack:['resources/**'] to app.asar.unpacked/resources/win32/bin/orca.cmd,
   // a duplicate with no adjacent orca.exe that fails to launch (#7351).
@@ -171,7 +171,7 @@ describe('electron-builder config', () => {
       expect.arrayContaining([
         expect.objectContaining({
           from: 'resources/win32/bin/orca.cmd',
-          to: 'bin/orca.cmd'
+          to: 'bin/jurca.cmd'
         })
       ])
     )
@@ -274,11 +274,11 @@ describe('electron-builder config', () => {
   it('uses the release artifact set as local Linux targets without changing existing names', () => {
     expect(electronBuilderConfig.linux.target).toEqual(['AppImage', 'deb', 'rpm'])
     expect(electronBuilderConfig.toolsets).toEqual({ appimage: '1.0.3' })
-    expect(electronBuilderConfig.appImage.artifactName).toBe('orca-linux.${ext}')
-    expect(electronBuilderConfig.deb.artifactName).toBe('orca-ide_${version}_${arch}.${ext}')
+    expect(electronBuilderConfig.appImage.artifactName).toBe('jurca-linux.${ext}')
+    expect(electronBuilderConfig.deb.artifactName).toBe('jurca-ide_${version}_${arch}.${ext}')
     expect(electronBuilderConfig.rpm).toMatchObject({
-      packageName: 'orca-ide',
-      artifactName: 'orca-ide-${version}.${arch}.${ext}'
+      packageName: 'jurca-ide',
+      artifactName: 'jurca-ide-${version}.${arch}.${ext}'
     })
   })
 
@@ -316,7 +316,7 @@ describe('electron-builder config', () => {
       delete require.cache[configPath]
       process.env.ORCA_LINUX_ARM64_RELEASE = '1'
       expect(require('../electron-builder.config.cjs').appImage.artifactName).toBe(
-        'orca-linux-arm64.${ext}'
+        'jurca-linux-arm64.${ext}'
       )
     } finally {
       if (original === undefined) {

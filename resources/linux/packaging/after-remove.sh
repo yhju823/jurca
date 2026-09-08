@@ -10,12 +10,12 @@ case "${1-}" in
   *) exit 0 ;;
 esac
 
-link="/usr/bin/orca-ide"
+link="/usr/bin/jurca-ide"
 
 if [ -L "$link" ]; then
   target="$(readlink "$link" || true)"
   case "$target" in
-    /opt/Orca/*|/opt/orca-ide/*|/opt/orca/*)
+    /opt/Jurca/*|/opt/jurca-ide/*|/opt/jurca/*)
       rm -f "$link"
       ;;
   esac
