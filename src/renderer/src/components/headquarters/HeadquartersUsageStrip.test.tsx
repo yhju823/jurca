@@ -41,7 +41,7 @@ describe('HeadquartersUsageStrip', () => {
     const markup = renderToStaticMarkup(<HeadquartersUsageStrip />)
     expect(markup).toContain('data-testid="headquarters-usage-strip"')
     expect(markup).toContain('Claude')
-    expect(markup).toContain('64% used')
+    expect(markup).toContain('64%')
     expect(markup).not.toContain('Usage information unavailable')
   })
 

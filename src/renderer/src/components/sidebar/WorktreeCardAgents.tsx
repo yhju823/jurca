@@ -28,6 +28,8 @@ import { useWorktreeAgentExpansionState } from './worktree-card-agents-expansion
 import { activateStructuredAgentSessionTab } from '@/lib/structured-agent-session-tab-activation'
 import { selectAcknowledgedAgentTimes } from './worktree-card-agent-ack-inputs'
 import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
+import { AgentIcon } from '@/lib/agent-catalog'
+import { agentTypeToIconAgent, formatAgentTypeLabel } from '@/lib/agent-status'
 
 export const SUPPRESS_WORKTREE_LIST_SCROLL_ADJUSTMENT_EVENT =
   'orca-suppress-worktree-list-scroll-adjustment'
@@ -63,8 +65,23 @@ const WorktreeCardAgents = React.memo(function WorktreeCardAgents({
   if (agents.length === 0) {
     return null
   }
+  const leadAgent = agents.find((agent) => !agent.lineage?.parentPaneKey) ?? agents[0]
+  const leadIcon = agentTypeToIconAgent(leadAgent.agentType)
   // Why: mount the inner body (owns the 30s useNow tick) only for non-empty rows, so idle worktrees pay no timer cost.
-  return <WorktreeCardAgentsBody worktreeId={worktreeId} agents={agents} className={className} />
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
+        <span className="shrink-0">{officeVocabulary.coordinator()}</span>
+        {leadIcon ? (
+          <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-worktree-sidebar-border bg-worktree-sidebar-accent/60 px-1.5 py-0.5">
+            <AgentIcon agent={leadIcon} size={11} />
+            <span className="truncate">{formatAgentTypeLabel(leadAgent.agentType)}</span>
+          </span>
+        ) : null}
+      </div>
+      <WorktreeCardAgentsBody worktreeId={worktreeId} agents={agents} className={className} />
+    </div>
+  )
 })
 
 type BodyProps = {

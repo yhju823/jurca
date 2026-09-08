@@ -204,7 +204,7 @@ describe('WorktreeCardAgents', () => {
     const markup = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-1" />)
 
     expect(markup).toContain('role="group"')
-    expect(markup).toContain('aria-label="Agents"')
+    expect(markup).toContain('aria-label="Team Member · Worker"')
     expect(markup).toContain('data-testid="agent-row"')
     expect(markup).not.toContain('<button')
     expect(markup).not.toContain('aria-expanded')
@@ -554,8 +554,8 @@ describe('WorktreeCardAgents', () => {
 
     const markup = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-1" />)
 
-    expect(markup).toContain('All 2 agents done')
-    expect(markup).toContain('Expand All 2 agents done')
+    expect(markup).toContain('All 2 team members done')
+    expect(markup).toContain('Expand All 2 team members done')
     expect(markup).not.toContain('title="Codex done"')
     expect(markup).not.toContain('title="Claude done"')
     expect(markup).not.toContain('>2 done<')
@@ -590,7 +590,7 @@ describe('WorktreeCardAgents', () => {
 
     const markup = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-1" />)
 
-    expect(markup).toContain('All 2 agents done')
+    expect(markup).toContain('All 2 team members done')
     expect(markup).not.toContain('Prompt cache expires')
     expect(markup).not.toContain('compact-agent-row')
   })
@@ -718,8 +718,8 @@ describe('WorktreeCardAgents', () => {
     expect(markup).toContain('-space-x-0.5')
     expect(markup).toContain('inline-flex size-4 items-center justify-center')
     expect(markup).toContain('width="13"')
-    expect(markup).toContain('3 agents: 1 waiting, 1 working, 1 done')
-    expect(markup).toContain('Expand 3 agents: 1 waiting, 1 working, 1 done')
+    expect(markup).toContain('3 team members: 1 waiting, 1 working, 1 done')
+    expect(markup).toContain('Expand 3 team members: 1 waiting, 1 working, 1 done')
     expect(markup).not.toContain('title="Codex waiting"')
     expect(markup).not.toContain('title="Claude working"')
     expect(markup).not.toContain('title="Gemini done"')
@@ -749,9 +749,9 @@ describe('WorktreeCardAgents', () => {
 
     const markup = renderToStaticMarkup(<WorktreeCardAgents worktreeId="wt-1" />)
 
-    expect(markup).toContain('All 3 agents done')
-    expect(markup).toContain('Expand All 3 agents done')
-    expect(markup).not.toContain('3 agents: 3 done')
+    expect(markup).toContain('All 3 team members done')
+    expect(markup).toContain('Expand All 3 team members done')
+    expect(markup).not.toContain('3 team members: 3 done')
     expect(markup).not.toContain('>+3<')
   })
 
@@ -889,7 +889,7 @@ describe('WorktreeCardAgents', () => {
 
     expect(markup).toContain('data-compact-agent-list="true"')
     expect(markup).toContain('role="tree"')
-    expect(markup).toContain('3 agents: 1 waiting, 1 working, 1 done')
+    expect(markup).toContain('3 team members: 1 waiting, 1 working, 1 done')
     expect(markup).not.toContain('title="Gemini waiting"')
     expect(markup).not.toContain('title="Codex working"')
     expect(markup).not.toContain('title="Codex done"')

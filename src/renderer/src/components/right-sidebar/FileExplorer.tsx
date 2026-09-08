@@ -246,6 +246,12 @@ function FileExplorerFiles(): React.JSX.Element {
           </div>
         </FileExplorerQueryStrip>
         <div
+          className="truncate border-b border-border px-2 py-1 font-mono text-[10px] text-muted-foreground"
+          title={worktreePath}
+        >
+          {worktreePath}
+        </div>
+        <div
           className={cn(
             'border-b border-border px-2 pb-1.5',
             explorerView !== 'search' &&

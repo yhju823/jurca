@@ -29,6 +29,12 @@ export const officeVocabulary = {
   unmeasurable: () => translate('company.office.unmeasurable', 'Not measurable'),
   used: () => translate('company.office.used', 'used'),
   reset: () => translate('company.office.reset', 'Resets'),
+  createWorkspace: (isMeetingRoom: boolean): string =>
+    translate(
+      isMeetingRoom ? 'company.office.createMeetingRoom' : 'company.office.createWorkspace',
+      isMeetingRoom ? 'Create meeting room' : 'Create team space'
+    ),
+  noRooms: () => translate('company.office.noRooms', 'No workspaces found'),
   roomSummary: (roomCount: number, activeCount?: number): string =>
     activeCount === undefined
       ? translate('company.office.rooms', '{{value0}} rooms', { value0: roomCount })

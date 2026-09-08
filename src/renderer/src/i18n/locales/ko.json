@@ -15119,6 +15119,12 @@
       "rooms": "{{value0}}개 회의실",
       "roomsWithActive": "{{value0}}개 회의실 · {{value1}}개 근무 중",
       "workerCount": "팀원 {{value0}}명",
+      "createMeetingRoom": "회의실 생성",
+      "createWorkspace": "업무 공간 생성",
+      "noRooms": "회의실 정보 없음",
+      "resetCountdown": "{{value0}} 후 초기화",
+      "resetNow": "지금 초기화",
+      "resetUnit": { "d": "{{value0}}일", "h": "{{value0}}시간", "m": "{{value0}}분" },
       "agentState": {
         "working": "근무 중 · Working",
         "monitoring": "근무 중 · Monitoring background tasks",

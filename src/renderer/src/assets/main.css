@@ -42,6 +42,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-landing-logo-tile: var(--landing-logo-tile);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
@@ -154,6 +155,7 @@
   --orca-security-input: #e5e5e5;
   --orca-security-ring: #a1a1a1;
   --background: #f4f7fb;
+  --landing-logo-tile: #12181e;
   --editor-surface: #ffffff;
   --foreground: #152238;
   --card: #ffffff;
@@ -272,6 +274,7 @@
   --orca-security-input: rgb(255 255 255 / 0.15);
   --orca-security-ring: #737373;
   --background: #0b1424;
+  --landing-logo-tile: #12181e;
   --editor-surface: #111d30;
   --foreground: #e7eef8;
   --card: #122138;

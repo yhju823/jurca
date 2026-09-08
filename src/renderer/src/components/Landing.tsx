@@ -250,7 +250,7 @@ export default function Landing(): React.JSX.Element {
     <div className="absolute inset-0 flex items-center justify-center bg-background">
       <div className="w-full max-w-lg px-6">
         <div className="flex flex-col items-center gap-4 py-8">
-          <div className="flex size-20 items-center justify-center rounded-2xl border border-border/80 bg-card shadow-lg shadow-black/40">
+          <div className="flex size-20 items-center justify-center rounded-2xl border border-border/80 bg-landing-logo-tile shadow-lg shadow-black/40">
             <img
               src={logo}
               alt={translate('auto.components.Landing.520304a067', 'Orca logo')}
@@ -286,8 +286,7 @@ export default function Landing(): React.JSX.Element {
               onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
             >
               <GitBranchPlus className="size-3.5" />
-              {translate('auto.components.Landing.76a95f7f47', 'Create')}{' '}
-              {createTargetLabel.toLowerCase()}
+              {officeVocabulary.createWorkspace(createTargetLabel === 'Worktree')}
             </button>
           </div>
 

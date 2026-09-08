@@ -13,15 +13,11 @@ import {
   clampUsedPercent,
   getDisplayedUsagePercentage
 } from '../../../../shared/usage-percentage-display'
-import {
-  barColor,
-  formatResetCountdown,
-  getWindowSections,
-  ProviderIcon
-} from '../status-bar/tooltip'
+import { barColor, getWindowSections, ProviderIcon } from '../status-bar/tooltip'
 import { getProviderDisplayName } from '../status-bar/usage-error-copy'
 import { formatPlanLabel, usageTextColorClass } from '../status-bar/usage-roster-formatting'
 import { officeVocabulary } from './office-vocabulary'
+import { formatOfficeResetCountdown } from './reset-countdown'
 import { cn } from '@/lib/utils'
 
 const PROVIDER_KEYS = [
@@ -76,16 +72,17 @@ function ProviderUsageCard({
   const resetText = sections
     .map((section) => {
       const resetAt = section.window.resetsAt
-      return resetAt === null ? officeVocabulary.noData() : formatResetCountdown(resetAt - now)
+      return resetAt === null
+        ? officeVocabulary.noData()
+        : formatOfficeResetCountdown(resetAt - now)
     })
     .join(' · ')
-  const usageText =
-    used === null ? officeVocabulary.noData() : `${used}% ${officeVocabulary.used()}`
+  const usageText = used === null ? officeVocabulary.noData() : `${used}%`
 
   return (
     <Card
       data-provider={provider.provider}
-      className="min-w-[260px] flex-1 gap-1.5 rounded-lg border-border/70 bg-card/80 px-3 py-2 shadow-none"
+      className="w-[320px] min-w-[320px] flex-none gap-1.5 rounded-lg border-border/70 bg-card/80 px-3 py-2 shadow-none"
     >
       <div className="flex items-start gap-2">
         <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-secondary text-muted-foreground">
@@ -115,9 +112,8 @@ function ProviderUsageCard({
           <div className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
             <Clock3 className="size-3 shrink-0" aria-hidden="true" />
             <span className="truncate">
-              {[plan, unavailable ? officeVocabulary.unmeasurable() : resetText]
-                .filter(Boolean)
-                .join(' · ') || officeVocabulary.noData()}
+              {[plan, unavailable ? null : resetText].filter(Boolean).join(' · ') ||
+                officeVocabulary.noData()}
             </span>
           </div>
         </div>

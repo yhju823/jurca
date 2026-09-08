@@ -32,7 +32,8 @@ export function WorktreeCardSecondaryRows({
     compactInlineAgentRows,
     showLineageChildChip,
     lineageChildAriaLabel,
-    childWorkspaceShortLabel
+    childWorkspaceShortLabel,
+    branch
   } = card
   const { hasMetaRow } = presentation
 
@@ -61,6 +62,13 @@ export function WorktreeCardSecondaryRows({
           surface="modal"
           settings={settings}
         />
+      ) : null}
+
+      {repo && (branch || worktree.path) ? (
+        <div className="flex min-w-0 items-center gap-1.5 px-1 text-[10px] leading-4 text-muted-foreground">
+          <span className="shrink-0">{repo.displayName}</span>
+          {branch ? <span className="truncate font-mono">{branch}</span> : null}
+        </div>
       ) : null}
 
       {/* Why: counterbalance the card stack gap (-mt-1) so agents right after the title read as one header group. */}
