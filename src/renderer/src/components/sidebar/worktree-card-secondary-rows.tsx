@@ -33,7 +33,7 @@ export function WorktreeCardSecondaryRows({
     showLineageChildChip,
     lineageChildAriaLabel,
     childWorkspaceShortLabel,
-    branch
+    hideRepoBadge
   } = card
   const { hasMetaRow } = presentation
 
@@ -64,10 +64,9 @@ export function WorktreeCardSecondaryRows({
         />
       ) : null}
 
-      {repo && (branch || worktree.path) ? (
+      {repo && hideRepoBadge && repo.displayName !== worktree.displayName ? (
         <div className="flex min-w-0 items-center gap-1.5 px-1 text-[10px] leading-4 text-muted-foreground">
           <span className="shrink-0">{repo.displayName}</span>
-          {branch ? <span className="truncate font-mono">{branch}</span> : null}
         </div>
       ) : null}
 

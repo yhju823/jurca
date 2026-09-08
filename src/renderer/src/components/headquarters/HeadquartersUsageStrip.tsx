@@ -153,7 +153,7 @@ export function HeadquartersUsageStrip(): React.JSX.Element {
           ))}
         </div>
       ) : (
-        <Card className="gap-0 rounded-lg border-dashed border-border/70 bg-card/50 px-3 py-2.5 shadow-none">
+        <Card className="h-[52px] w-[320px] min-w-[320px] flex-none justify-center gap-0 rounded-lg border-dashed border-border/70 bg-card/50 px-3 py-2.5 shadow-none">
           <p className="text-xs text-muted-foreground">{officeVocabulary.noUsage()}</p>
         </Card>
       )}

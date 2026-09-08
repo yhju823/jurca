@@ -118,15 +118,6 @@ function makeWorktree(overrides: Partial<Worktree> = {}): Worktree {
   }
 }
 
-function getBranchMetadataLabelTag(markup: string): string {
-  const labelTag = markup
-    .match(/<span[^>]*>quick-action<\/span>/g)
-    ?.find((tag) => tag.includes('text-[11px]'))
-
-  expect(labelTag).toBeDefined()
-  return labelTag ?? ''
-}
-
 describe('WorktreeCard quick actions', () => {
   beforeAll(async () => {
     WorktreeCard = (await import('./WorktreeCard')).default
@@ -297,7 +288,7 @@ describe('WorktreeCard quick actions', () => {
     expect(markup).not.toContain('rename pending')
   })
 
-  it('renders the migrated branch metadata row when branch is enabled', () => {
+  it('omits the repeated branch metadata row when branch matches the workspace title', () => {
     worktreeCardProperties = ['branch']
 
     const markup = renderToStaticMarkup(
@@ -310,12 +301,7 @@ describe('WorktreeCard quick actions', () => {
     )
 
     expect(markup).toContain('quick-action')
-    const branchLabelTag = getBranchMetadataLabelTag(markup)
-    expect(branchLabelTag).toContain('truncate')
-    expect(branchLabelTag).toContain('text-[11px]')
-    expect(branchLabelTag).toContain('text-muted-foreground')
-    expect(branchLabelTag).toContain('leading-none')
-    expect(markup).toContain('data-worktree-card-meta-row=""')
+    expect(markup).not.toContain('data-worktree-card-meta-row=""')
     expect(markup).toContain('tabindex="0"')
   })
 
@@ -332,7 +318,7 @@ describe('WorktreeCard quick actions', () => {
     )
 
     expect(markup).toContain('orca')
-    expect(markup).toContain('data-worktree-card-meta-row=""')
+    expect(markup).not.toContain('data-worktree-card-meta-row=""')
     expect(markup).toContain('Detached HEAD @ abc123')
     expect(markup).toContain('Detached HEAD at abc123. You are viewing a commit, not a branch.')
     expect(markup).toContain('tabindex="0"')
