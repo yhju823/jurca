@@ -60,6 +60,8 @@
       },
       "Landing": {
         "16e9e3df89": "starred",
+        "6ca6ff404e": "ORCA",
+        "76a95f7f47": "Create",
         "ce44fad849": "Missing dependencies",
         "f05d237049": "Add a project first"
       },
@@ -963,11 +965,15 @@
             }
           },
           "index": {
+            "0314901467": "Source Control",
             "06219e4cb1": "Search",
             "34af8aadf5": "top",
             "45b78f03bc": "side",
             "6306b48afd": "source-control",
+            "83a10e3c44": "Checks",
+            "8bc2bbc3a0": "Explorer",
             "9f83375839": "checks",
+            "aiVaultSessionHistory": "Agents",
             "b37ff4a89a": "ports",
             "ef182dcb12": "search",
             "fc3095d2ed": "explorer"
@@ -1503,16 +1509,7 @@
           "ask_before_closing_running_terminals_description": "Show a confirmation before closing a terminal that has a running command or agent.",
           "ask_before_closing_running_terminals_title": "Ask Before Closing Running Terminals",
           "cc8c5ca224": "Windows default",
-          "d78fc4fdef": "Loading distributions",
-          "minimumContrast": {
-            "automatic": "Automatic: {{light}} on light backgrounds, {{dark}} on dark.",
-            "description": "Lifts terminal foreground colors that sit too close to the background. Leave blank for automatic, or set 1 to render program colors exactly as sent.",
-            "disabled": "Correction off. Programs that rely on low contrast, like Powerline separators, render as sent.",
-            "pinned": "Targets {{ratio}}:1 contrast for foreground colors, where possible.",
-            "placeholder": "Auto",
-            "suffix": "blank = automatic, 1 = off",
-            "title": "Minimum Contrast Ratio"
-          }
+          "d78fc4fdef": "Loading distributions"
         },
         "TerminalSettingsPreview": {
           "d06664e889": "dark"
@@ -1919,6 +1916,9 @@
           "branchIdentity": "Branch",
           "ca74db7550": "Project on SSH host"
         },
+        "WorktreeCardAgents": {
+          "1b0a156717": "Agents"
+        },
         "WorktreeCardMeta": {
           "ae76907ca6": "Unlink {{value0}}",
           "eace1d2cf6": "neutral"
@@ -1935,6 +1935,7 @@
           "45fbfe0335": "rename",
           "5fc9d1891b": "Deleting…",
           "84a2238242": "Show child workspaces",
+          "b7acbf038b": "No workspaces found",
           "ebadb7eadb": "{{value0}} {{value1}} child {{value2}}",
           "ebc5c7dcef": "Hide child workspaces"
         },
@@ -2617,6 +2618,24 @@
       "errorDescription": "Pages in this workspace browse through its SSH host, and that connection is not available right now."
     }
   },
+  "company": {
+    "office": {
+      "agentState": {
+        "error": "Error",
+        "question": "Question",
+        "review": "Awaiting review",
+        "waiting": "Waiting for instruction"
+      },
+      "createMeetingRoom": "Create meeting room",
+      "createWorkspace": "Create team space",
+      "resetUnit": {
+        "d": "{{value0}}d",
+        "h": "{{value0}}h",
+        "m": "{{value0}}m"
+      },
+      "workspace": "Workspace · Workspace"
+    }
+  },
   "components": {
     "native-chat": {
       "composer": {
@@ -2711,7 +2730,9 @@
     "sidebar": {
       "closeActivity": "Turn off activity view",
       "label": "Agents",
-      "openActivity": "View activity"
+      "openActivity": "View activity",
+      "projects": "Projects",
+      "workspaces": "Workspaces"
     }
   },
   "dashboardPopout": {
