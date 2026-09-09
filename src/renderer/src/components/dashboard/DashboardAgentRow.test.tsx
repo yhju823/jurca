@@ -251,7 +251,7 @@ describe('DashboardAgentRow', () => {
     const markup = renderRow(makeAgent({}, { state: 'waiting' }))
     const tokens = classTokens(markup)
 
-    expect(markup).toContain('aria-label="Waiting for input"')
+    expect(markup).toContain('aria-label="Waiting for instruction"')
     expect(markup).toContain('lucide-message-circle-question-mark')
     expect(tokens).toContain('text-agent-question')
     expect(tokens).not.toContain('text-amber-500')

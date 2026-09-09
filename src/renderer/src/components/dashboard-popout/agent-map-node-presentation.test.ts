@@ -11,7 +11,7 @@ describe('agentMapStatusLabel', () => {
   })
 
   it('keeps shared agent states on their existing labels', () => {
-    expect(agentMapStatusLabel('working')).toBe('Working')
-    expect(agentMapStatusLabel('done')).toBe('Done')
+    expect(agentMapStatusLabel('working')).toBe('company.office.agentState.working:Working')
+    expect(agentMapStatusLabel('done')).toBe('company.office.agentState.done:Done')
   })
 })
