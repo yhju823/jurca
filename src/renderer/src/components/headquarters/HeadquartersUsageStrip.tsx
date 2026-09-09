@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useResetCountdownClock } from '@/hooks/useResetCountdownClock'
 import { useAppStore } from '@/store'
+import { translate } from '@/i18n/i18n'
 import type {
   ProviderRateLimits,
   RateLimitState,
@@ -25,6 +26,9 @@ import {
 import { isStatusBarItemAvailable } from '../status-bar/status-bar-agent-gating'
 import { getProviderDisplayName } from '../status-bar/usage-error-copy'
 import { formatPlanLabel, usageTextColorClass } from '../status-bar/usage-roster-formatting'
+import { ClaudeSwitcherMenu } from '../status-bar/ClaudeSwitcherMenu'
+import { CodexSwitcherMenu } from '../status-bar/CodexSwitcherMenu'
+import { ProviderDetailsMenu } from '../status-bar/ProviderDetailsMenu'
 import { officeVocabulary } from './office-vocabulary'
 import { formatOfficeResetCountdown } from './reset-countdown'
 import { cn } from '@/lib/utils'
@@ -151,6 +155,42 @@ const ProviderUsageCard = ({
         ))}
       </div>
     </Card>
+  )
+}
+
+const ProviderCardMenu = ({
+  provider,
+  card
+}: {
+  provider: UsageProvider
+  card: React.ReactNode
+}): React.JSX.Element => {
+  if (provider.provider === 'claude') {
+    return (
+      <ClaudeSwitcherMenu
+        claude={provider}
+        compact={false}
+        iconOnly={false}
+        triggerContent={card}
+      />
+    )
+  }
+  if (provider.provider === 'codex') {
+    return (
+      <CodexSwitcherMenu codex={provider} compact={false} iconOnly={false} triggerContent={card} />
+    )
+  }
+  return (
+    <ProviderDetailsMenu
+      provider={provider}
+      compact={false}
+      iconOnly={false}
+      triggerContent={card}
+      ariaLabel={translate(
+        'auto.components.status.bar.UsageRosterPanel.openDetails',
+        'Open usage details'
+      )}
+    />
   )
 }
 
@@ -292,7 +332,11 @@ export const HeadquartersUsageStrip = (): React.JSX.Element => {
           )}
         >
           {selected.map((provider) => (
-            <ProviderUsageCard key={provider.provider} provider={provider} now={now} />
+            <ProviderCardMenu
+              key={provider.provider}
+              provider={provider}
+              card={<ProviderUsageCard provider={provider} now={now} />}
+            />
           ))}
         </div>
       ) : (
