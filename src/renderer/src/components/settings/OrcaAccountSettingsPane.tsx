@@ -159,7 +159,7 @@ export function OrcaAccountSettingsPane(): React.JSX.Element {
                 title={translate('auto.components.settings.orcaAccount.relayTitle', 'Orca Relay')}
                 description={translate(
                   'auto.components.settings.orcaAccount.relayDescription',
-                  'Connect Orca Mobile to this desktop across cellular or any Wi-Fi.'
+                  'Connect Jurca Mobile to this desktop across cellular or any Wi-Fi.'
                 )}
               />
             </div>

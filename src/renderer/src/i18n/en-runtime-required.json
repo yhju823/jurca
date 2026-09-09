@@ -1100,7 +1100,7 @@
           "2df8f79aa5": "Show Orca in the titlebar.",
           "42554f615f": "Choose the font used by the Orca interface.",
           "4de76f6902": "Control what appears in the application titlebar.",
-          "5db6ba961f": "Show the Orca Mobile button at the top of the left sidebar.",
+          "5db6ba961f": "Show the Jurca Mobile button at the top of the left sidebar.",
           "622e1c3465": "Scale the entire application interface.",
           "661942ab7f": "Show the Tasks button at the top of the left sidebar.",
           "6a272ca553": "Titlebar",
@@ -1320,7 +1320,7 @@
           "63d5e4ae1e": "Regenerate the QR code and scan it from the Orca mobile app.",
           "668016be7a": "on your computer and phone.",
           "87985ba6f5": "In this Network Interface menu, choose the Tailscale address, usually a 100.x.y.z IP.",
-          "9fc5d203ff": "Orca Mobile connects directly to this computer. To use it away from the same LAN, put your computer and phone on the same private overlay network, then generate the QR code with that network address selected.",
+          "9fc5d203ff": "Jurca Mobile connects directly to this computer. To use it away from the same LAN, put your computer and phone on the same private overlay network, then generate the QR code with that network address selected.",
           "a9db5d771d": "Refresh network interfaces",
           "c541f67790": "Generate QR Code",
           "d536b5e20d": "Choose which network address to advertise in the QR code. Use your LAN address for same-network pairing, or an overlay network address (Tailscale, ZeroTier) for cross-network access."
@@ -1451,7 +1451,9 @@
           "2309068a6f": "destructive",
           "23931df7e8": "Remote Hosts",
           "23c6874fdf": "AI Capabilities",
+          "8acf3f22e0": "Orca stats plus Claude, Codex, OpenCode token analytics and Grok subscription usage.",
           "8bd117d669": "Interface",
+          "954a8f5aef": "Stats & Usage",
           "9abb9be3bc": "Set Up",
           "dd72ed437a": "Choose which task providers appear in the Tasks page and sidebar.",
           "e1578cd4bc": "Workflows",
@@ -2244,11 +2246,15 @@
             "76b06d4da5": "claude",
             "a28a5dd9b1": "error",
             "antigravityUsageDetails": "Open Antigravity usage details",
+            "c8857b40f7": "Refresh usage data",
             "d2375976eb": "Open Gemini usage details",
             "d79c3362c4": "5h",
             "d7a0668acc": "opencode-go",
             "fda8146810": "Open Kimi usage details",
             "grokUsageAria": "Open Grok usage details"
+          },
+          "UsageRosterPanel": {
+            "openDetails": "Open usage details"
           },
           "WorkspaceSpaceCompactPanel": {
             "2837dc7c72": "cancelling",
@@ -2550,7 +2556,9 @@
         "f6300deb8b": "New Browser Tab"
       },
       "useSettingsNavigationMetadata": {
-        "5235c215ca": "Choose which task providers appear in the Tasks page and sidebar."
+        "5235c215ca": "Choose which task providers appear in the Tasks page and sidebar.",
+        "b351014180": "Orca stats plus Claude, Codex, OpenCode token analytics and Grok subscription usage.",
+        "d72a58b5b9": "Stats & Usage"
       }
     },
     "lib": {
@@ -2768,6 +2776,9 @@
       "label": "Dashboard view",
       "map": "Agent Map"
     }
+  },
+  "menu": {
+    "showMobileButton": "Show Jurca Mobile Button"
   },
   "runtimeRpc": {
     "startupFailure": {

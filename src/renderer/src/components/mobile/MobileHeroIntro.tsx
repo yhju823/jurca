@@ -7,7 +7,7 @@ export function HeroIntro({ onStart }: { onStart: () => void }): React.JSX.Eleme
     <div className="mp-intro-shell">
       <div className="mp-eyebrow-row">
         <span className="mp-eyebrow">
-          {translate('auto.components.mobile.MobileHero.5410d55d79', 'Orca Mobile')}
+          {translate('auto.components.mobile.MobileHero.5410d55d79', 'Jurca Mobile')}
         </span>
       </div>
       <h1 className="mp-h1">

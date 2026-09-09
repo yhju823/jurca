@@ -4,20 +4,12 @@ import { deriveNeededSectionIds } from './settings-load-performance'
 describe('Settings load-performance helpers', () => {
   it('keeps only eager and active sections mounted for empty search on first paint', () => {
     const needed = deriveNeededSectionIds({
-      navSectionIds: ['general', 'agents', 'appearance', 'terminal', 'stats', 'ssh', 'repo-a'],
+      navSectionIds: ['general', 'agents', 'appearance', 'terminal', 'ssh', 'repo-a'],
       mountedSectionIds: new Set(['general']),
       activeSectionId: 'general',
       pendingSectionId: null,
       query: '',
-      visibleSectionIds: new Set([
-        'general',
-        'agents',
-        'appearance',
-        'terminal',
-        'stats',
-        'ssh',
-        'repo-a'
-      ])
+      visibleSectionIds: new Set(['general', 'agents', 'appearance', 'terminal', 'ssh', 'repo-a'])
     })
 
     expect(Array.from(needed).sort()).toEqual(['general'])
@@ -25,29 +17,29 @@ describe('Settings load-performance helpers', () => {
 
   it('keeps search mounting scoped to the active section', () => {
     const needed = deriveNeededSectionIds({
-      navSectionIds: ['general', 'agents', 'appearance', 'terminal', 'stats', 'repo-a'],
+      navSectionIds: ['general', 'agents', 'appearance', 'terminal', 'ssh', 'repo-a'],
       mountedSectionIds: new Set(['general']),
       activeSectionId: 'general',
       pendingSectionId: null,
-      query: 'stats',
-      visibleSectionIds: new Set(['stats'])
+      query: 'ssh',
+      visibleSectionIds: new Set(['ssh'])
     })
 
-    expect(needed.has('stats')).toBe(false)
+    expect(needed.has('ssh')).toBe(false)
     expect(needed.has('general')).toBe(false)
   })
 
   it('mounts the active matched section during search', () => {
     const needed = deriveNeededSectionIds({
-      navSectionIds: ['general', 'agents', 'appearance', 'terminal', 'stats', 'repo-a'],
+      navSectionIds: ['general', 'agents', 'appearance', 'terminal', 'ssh', 'repo-a'],
       mountedSectionIds: new Set(['general']),
-      activeSectionId: 'stats',
+      activeSectionId: 'ssh',
       pendingSectionId: null,
-      query: 'stats',
-      visibleSectionIds: new Set(['stats'])
+      query: 'ssh',
+      visibleSectionIds: new Set(['ssh'])
     })
 
-    expect(needed.has('stats')).toBe(true)
+    expect(needed.has('ssh')).toBe(true)
   })
 
   it('keeps a pending deep-link target mounted before jump work continues', () => {

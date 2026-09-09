@@ -96,7 +96,7 @@ export function WindowsFirewallNotice({
           toast.success(
             translate(
               'auto.components.mobile.WindowsFirewallNotice.repair-success',
-              'Windows Firewall now allows Orca Mobile on private networks'
+              'Windows Firewall now allows Jurca Mobile on private networks'
             )
           )
           return
@@ -151,7 +151,7 @@ export function WindowsFirewallNotice({
                 : blockingRuleDetected
                   ? translate(
                       'auto.components.mobile.WindowsFirewallNotice.blocked-title',
-                      'Windows may be blocking Orca Mobile'
+                      'Windows may be blocking Jurca Mobile'
                     )
                   : translate(
                       'auto.components.mobile.WindowsFirewallNotice.missing-title',
@@ -162,7 +162,7 @@ export function WindowsFirewallNotice({
               {networkIsPublic
                 ? translate(
                     'auto.components.mobile.WindowsFirewallNotice.public-description',
-                    'Change this trusted Wi-Fi network to Private before allowing Orca Mobile connections.'
+                    'Change this trusted Wi-Fi network to Private before allowing Jurca Mobile connections.'
                   )
                 : blockingRuleDetected
                   ? translate(

@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Sparkles, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
+import { useAgentBucketCounts } from '@/components/dashboard/useAgentBucketCounts'
 
 type SidebarHeaderProps = {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
@@ -26,6 +27,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const setSidebarBody = useAppStore((s) => s.setSidebarBody)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const agentsViewActive = sidebarBody === 'agents'
+  const pendingRoomCount = useAgentBucketCounts().attention
   const agentsSidebarIntroShown = useAppStore((s) => s.settings?.agentsSidebarIntroShown === true)
   const migratedFromExperimental = useAppStore(
     (s) => s.settings?.agentsSidebarMigratedFromExperimental === true
@@ -97,6 +99,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
                     variant="ghost"
                     size="icon-xs"
                     className={cn(
+                      'relative',
                       'text-muted-foreground',
                       agentsViewActive && 'bg-primary/15 text-primary hover:bg-primary/20'
                     )}
@@ -105,12 +108,24 @@ const SidebarHeader = React.memo(function SidebarHeader({
                     onClick={() => setSidebarBody?.(agentsViewActive ? 'workspaces' : 'agents')}
                   >
                     <Bell className="size-3.5" strokeWidth={2.25} />
+                    {pendingRoomCount > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-3.5 rounded-full bg-primary px-1 text-[9px] font-semibold leading-3.5 text-primary-foreground"
+                      >
+                        {pendingRoomCount}
+                      </span>
+                    ) : null}
                   </Button>
                 </PopoverAnchor>
               </span>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
-              {activityLabel}
+              {pendingRoomCount > 0
+                ? translate('company.office.pendingApprovals', 'Pending approvals: {{value0}}', {
+                    value0: pendingRoomCount
+                  })
+                : activityLabel}
             </TooltipContent>
           </Tooltip>
           <PopoverContent

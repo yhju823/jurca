@@ -22,7 +22,7 @@ export const officeVocabulary = {
   self: () => translate('company.office.self', 'Me'),
   agent: (provider: string): string =>
     translate('company.office.agent', 'Team Lead · {{value0}}', { value0: provider }),
-  explorer: () => translate('company.office.explorer', 'File Tree'),
+  explorer: () => translate('company.office.explorer', 'Work Materials'),
   changes: () => translate('company.office.changes', 'Changed Files'),
   summary: () => translate('company.office.summary', 'Work Summary'),
   gitStatus: () => translate('company.office.gitStatus', 'Git Status'),
