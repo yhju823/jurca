@@ -66,9 +66,14 @@ const TYPE_DECLARATION_ARTIFACT_RE = /\.d\.(?:c|m)?ts(?:\.map)?$/
 const JS_SOURCE_MAP_ARTIFACT_RE = /\.(?:c|m)?js\.map$/
 const VERSIONED_ONNXRUNTIME_DYLIB_RE = /^libonnxruntime\.\d[\d.]*\.dylib$/
 
+// Why the extra names: `module.builtinModules` omits experimental builtins, so a
+// bundled `require('node:sqlite')` reads as an uncopied npm package and fails the
+// guard even though there is nothing to copy. Only node:-prefixed builtins belong here.
+const EXPERIMENTAL_NODE_BUILTINS = ['sqlite']
 const NODE_BUILTINS = new Set([
   ...builtinModules,
-  ...builtinModules.map((moduleName) => `node:${moduleName}`)
+  ...builtinModules.map((moduleName) => `node:${moduleName}`),
+  ...EXPERIMENTAL_NODE_BUILTINS.map((moduleName) => `node:${moduleName}`)
 ])
 
 function packageNameFromSpecifier(specifier) {
