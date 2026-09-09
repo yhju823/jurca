@@ -10,6 +10,10 @@ import { Sparkles, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 import { useAgentBucketCounts } from '@/components/dashboard/useAgentBucketCounts'
+import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
+import { activateAndRevealWorktree } from '@/lib/worktree-activation'
+import { formatUiRelativeTime } from '@/i18n/relative-time-format'
+import { useNow } from '@/hooks/use-now'
 
 type SidebarHeaderProps = {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
@@ -25,15 +29,18 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const sidebarBody = useAppStore((s) => s.sidebarBody ?? 'workspaces')
   const groupBy = useAppStore((s) => s.groupBy)
   const setSidebarBody = useAppStore((s) => s.setSidebarBody)
+  const getKnownWorktreeById = useAppStore((s) => s.getKnownWorktreeById)
   const updateSettings = useAppStore((s) => s.updateSettings)
   const agentsViewActive = sidebarBody === 'agents'
-  const pendingRoomCount = useAgentBucketCounts().attention
+  const bucketCounts = useAgentBucketCounts()
+  const pendingRoomCount = bucketCounts.attention
   const agentsSidebarIntroShown = useAppStore((s) => s.settings?.agentsSidebarIntroShown === true)
   const migratedFromExperimental = useAppStore(
     (s) => s.settings?.agentsSidebarMigratedFromExperimental === true
   )
   const introTitleId = useId()
   const introDescriptionId = useId()
+  const [pendingOpen, setPendingOpen] = React.useState(false)
   // Existing users who opted into the former Experimental Agents view get one explanation.
   const introOpen = migratedFromExperimental && !agentsSidebarIntroShown
   const acknowledgeIntro = React.useCallback(() => {
@@ -61,6 +68,37 @@ const SidebarHeader = React.memo(function SidebarHeader({
           Object.keys(agentStatusByPaneKey ?? {}).length > 0 ? activeRoomCount : undefined
         )
       : null
+  const summaryCandidates: { state: AgentDotState; count: number }[] = [
+    { state: 'working', count: bucketCounts.working },
+    { state: 'permission', count: pendingRoomCount },
+    { state: 'done', count: bucketCounts.done },
+    { state: 'idle', count: bucketCounts.idle }
+  ]
+  const summaryItems = summaryCandidates.filter((item) => item.count > 0)
+  const now = useNow(30_000, pendingOpen)
+  const pendingRooms = React.useMemo(() => {
+    const latestByWorktree = new Map<
+      string,
+      { worktreeId: string; state: 'blocked' | 'waiting'; updatedAt: number }
+    >()
+    for (const entry of Object.values(agentStatusByPaneKey ?? {})) {
+      if ((entry?.state !== 'blocked' && entry?.state !== 'waiting') || !entry.worktreeId) {
+        continue
+      }
+      const previous = latestByWorktree.get(entry.worktreeId)
+      if (!previous || entry.updatedAt > previous.updatedAt) {
+        latestByWorktree.set(entry.worktreeId, {
+          worktreeId: entry.worktreeId,
+          state: entry.state,
+          updatedAt: entry.updatedAt
+        })
+      }
+    }
+    return [...latestByWorktree.values()]
+      .map((pending) => ({ ...pending, worktree: getKnownWorktreeById?.(pending.worktreeId) }))
+      .filter((pending) => pending.worktree)
+      .sort((a, b) => a.updatedAt - b.updatedAt)
+  }, [agentStatusByPaneKey, getKnownWorktreeById])
   const activityLabel = translate(
     agentsViewActive ? 'dashboard.sidebar.closeActivity' : 'dashboard.sidebar.openActivity',
     agentsViewActive ? 'Turn off activity view' : 'View activity'
@@ -79,14 +117,27 @@ const SidebarHeader = React.memo(function SidebarHeader({
           {roomSummary ? (
             <span className="block truncate text-[11px] text-muted-foreground">{roomSummary}</span>
           ) : null}
+          {summaryItems.length > 0 ? (
+            <span className="flex min-w-0 items-center gap-2 truncate text-[11px] text-muted-foreground">
+              {summaryItems.map((item) => (
+                <span key={item.state} className="inline-flex shrink-0 items-center gap-1">
+                  <AgentStateDot state={item.state} size="sm" title={null} />
+                  <span>{`${officeVocabulary.state(item.state)} ${item.count}`}</span>
+                </span>
+              ))}
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Popover
-          open={introOpen}
+          open={pendingOpen || introOpen}
           onOpenChange={(open) => {
             if (!open) {
+              setPendingOpen(false)
               acknowledgeIntro()
+            } else if (pendingRoomCount > 0) {
+              setPendingOpen(true)
             }
           }}
         >
@@ -105,7 +156,13 @@ const SidebarHeader = React.memo(function SidebarHeader({
                     )}
                     aria-label={activityLabel}
                     aria-pressed={agentsViewActive}
-                    onClick={() => setSidebarBody?.(agentsViewActive ? 'workspaces' : 'agents')}
+                    onClick={() => {
+                      if (pendingRoomCount > 0) {
+                        setPendingOpen((open) => !open)
+                        return
+                      }
+                      setSidebarBody?.(agentsViewActive ? 'workspaces' : 'agents')
+                    }}
                   >
                     <Bell className="size-3.5" strokeWidth={2.25} />
                     {pendingRoomCount > 0 ? (
@@ -138,25 +195,79 @@ const SidebarHeader = React.memo(function SidebarHeader({
             aria-describedby={introDescriptionId}
           >
             <PopoverArrow />
-            <div className="space-y-2.5">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            {pendingOpen && pendingRooms.length > 0 ? (
+              <div className="space-y-2.5">
                 <h3 id={introTitleId} className="text-sm font-semibold text-foreground">
-                  {translate('agentsSidebarIntro.migrated.title', 'Agents are easier to find')}
+                  {translate('company.office.pendingRooms', 'Pending meeting rooms')}
                 </h3>
-              </div>
-              <p id={introDescriptionId} className="text-xs leading-relaxed text-muted-foreground">
-                {translate(
-                  'agentsSidebarIntro.migrated.description',
-                  'Your Agents view is now a dedicated sidebar tab. Your activity and filters are preserved.'
-                )}
-              </p>
-              <div className="flex justify-end pt-0.5">
-                <Button size="sm" onClick={acknowledgeIntro}>
-                  {translate('agentsSidebarIntro.migrated.dismiss', 'Got it')}
+                <div className="space-y-1">
+                  {pendingRooms.map((pending) => (
+                    <Button
+                      key={pending.worktreeId}
+                      type="button"
+                      variant="ghost"
+                      className="h-auto w-full justify-start px-2 py-1.5 text-left"
+                      onClick={() => {
+                        activateAndRevealWorktree(pending.worktreeId, { revealInSidebar: true })
+                        setPendingOpen(false)
+                      }}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium text-foreground">
+                          {pending.worktree?.displayName}
+                        </span>
+                        <span className="block truncate text-[10px] text-muted-foreground">
+                          {pending.worktree?.branch}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right text-[10px] text-muted-foreground">
+                        <span className="inline-flex rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">
+                          {officeVocabulary.state(pending.state)}
+                        </span>
+                        <span className="block">
+                          {formatUiRelativeTime(pending.updatedAt - now)}
+                        </span>
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    setPendingOpen(false)
+                    setSidebarBody?.('agents')
+                  }}
+                >
+                  {translate('company.office.viewAllActivity', 'View all activity')}
                 </Button>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <h3 id={introTitleId} className="text-sm font-semibold text-foreground">
+                    {translate('agentsSidebarIntro.migrated.title', 'Agents are easier to find')}
+                  </h3>
+                </div>
+                <p
+                  id={introDescriptionId}
+                  className="text-xs leading-relaxed text-muted-foreground"
+                >
+                  {translate(
+                    'agentsSidebarIntro.migrated.description',
+                    'Your Agents view is now a dedicated sidebar tab. Your activity and filters are preserved.'
+                  )}
+                </p>
+                <div className="flex justify-end pt-0.5">
+                  <Button size="sm" onClick={acknowledgeIntro}>
+                    {translate('agentsSidebarIntro.migrated.dismiss', 'Got it')}
+                  </Button>
+                </div>
+              </div>
+            )}
           </PopoverContent>
         </Popover>
         {agentsViewActive ? (

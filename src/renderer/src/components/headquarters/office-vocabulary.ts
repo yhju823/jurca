@@ -19,6 +19,16 @@ export const officeVocabulary = {
   session: () => translate('company.office.session', 'Meeting Room · Session'),
   coordinator: () => translate('company.office.coordinator', 'Team Lead · Coordinator'),
   worker: () => translate('company.office.worker', 'Team Member · Worker'),
+  participantRole: (role: 'lead' | 'member'): string =>
+    translate(
+      role === 'lead' ? 'company.office.participantLead' : 'company.office.participantMember',
+      role === 'lead' ? 'Team Lead' : 'Team Member'
+    ),
+  participantSummary: (leadCount: number, memberCount: number): string =>
+    translate('company.office.participants', 'Team Lead {{value0}} · Team Member {{value1}}', {
+      value0: leadCount,
+      value1: memberCount
+    }),
   self: () => translate('company.office.self', 'Me'),
   agent: (provider: string): string =>
     translate('company.office.agent', 'Team Lead · {{value0}}', { value0: provider }),
@@ -48,6 +58,10 @@ export const officeVocabulary = {
       isMeetingRoom ? 'company.office.createMeetingRoom' : 'company.office.createWorkspace',
       isMeetingRoom ? 'Create meeting room' : 'Create team space'
     ),
+  registerBranchOffice: () =>
+    translate('company.office.registerBranchOffice', 'Register branch office'),
+  moveUpWorkspace: () => translate('company.office.moveUpWorkspace', 'Move up meeting room'),
+  moveDownWorkspace: () => translate('company.office.moveDownWorkspace', 'Move down meeting room'),
   noRooms: () => translate('company.office.noRooms', 'No workspaces found'),
   roomSummary: (roomCount: number, activeCount?: number): string =>
     activeCount === undefined

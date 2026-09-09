@@ -155,7 +155,7 @@ describe('SidebarHeader', () => {
     await openCreateMenu()
 
     await act(async () => {
-      createMenuItem('New workspace').click()
+      createMenuItem('Create meeting room').click()
     })
 
     expect(mocks.openWorkspaceCreationComposerWithTourHandoff).toHaveBeenCalledTimes(1)
@@ -169,7 +169,7 @@ describe('SidebarHeader', () => {
 
     await openCreateMenu()
     await act(async () => {
-      createMenuItem('New workspace').click()
+      createMenuItem('Create meeting room').click()
     })
 
     expect(createButton().disabled).toBe(false)
@@ -183,11 +183,11 @@ describe('SidebarHeader', () => {
 
     await openCreateMenu()
 
-    expect(createMenuItem('New workspace')).toBeTruthy()
-    expect(createMenuItem('Add project')).toBeTruthy()
+    expect(createMenuItem('Create meeting room')).toBeTruthy()
+    expect(createMenuItem('Register branch office')).toBeTruthy()
 
     await act(async () => {
-      createMenuItem('Add project').click()
+      createMenuItem('Register branch office').click()
     })
 
     expect(mockState.openModal).toHaveBeenCalledWith('add-repo')
@@ -315,7 +315,7 @@ describe('SidebarHeader', () => {
 
     await openCreateMenu()
     await act(async () => {
-      createMenuItem('New workspace').click()
+      createMenuItem('Create meeting room').click()
     })
     expect(mocks.openWorkspaceCreationComposerWithTourHandoff).toHaveBeenCalledTimes(1)
   })

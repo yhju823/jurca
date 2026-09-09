@@ -14,6 +14,7 @@ import { formatOptionalPrimaryShortcutLabel } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
 import { openWorkspaceCreationComposerWithTourHandoff } from '../contextual-tours/workspace-creation-tour-handoff'
 import SidebarWorkspaceOptionsMenu from './SidebarWorkspaceOptionsMenu'
+import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 
 function SidebarCreateMenu({
   preserveWorkspaceBoardOpen
@@ -73,7 +74,7 @@ function SidebarCreateMenu({
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom" sideOffset={6}>
-          {translate('auto.components.sidebar.SidebarHeader.createMenu', 'Create')}
+          {officeVocabulary.createWorkspace(true)}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent
@@ -93,7 +94,7 @@ function SidebarCreateMenu({
         >
           {/* GitBranchPlus matches the create-workspace button on the landing screen. */}
           <GitBranchPlus className="size-3.5" strokeWidth={2.25} />
-          {translate('auto.components.sidebar.SidebarHeader.92154beb7e', 'New workspace')}
+          {officeVocabulary.createWorkspace(true)}
           {newWorktreeShortcutLabel ? (
             <DropdownMenuShortcut>{newWorktreeShortcutLabel}</DropdownMenuShortcut>
           ) : null}
@@ -103,7 +104,7 @@ function SidebarCreateMenu({
           onSelect={() => openModal('add-repo')}
         >
           <FolderPlus className="size-3.5" strokeWidth={2.25} />
-          {translate('auto.components.sidebar.SidebarHeader.addProject', 'Add project')}
+          {officeVocabulary.registerBranchOffice()}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

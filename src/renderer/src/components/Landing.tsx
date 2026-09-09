@@ -239,10 +239,10 @@ export default function Landing(): React.JSX.Element {
       {
         id: 'create',
         shortcut: createWorktreeShortcut,
-        action: `Create ${createTargetLabel.toLowerCase()}`
+        action: officeVocabulary.createWorkspace(createTargetLabel === 'Worktree')
       },
-      { id: 'up', shortcut: previousWorktreeShortcut, action: 'Move up workspace' },
-      { id: 'down', shortcut: nextWorktreeShortcut, action: 'Move down workspace' }
+      { id: 'up', shortcut: previousWorktreeShortcut, action: officeVocabulary.moveUpWorkspace() },
+      { id: 'down', shortcut: nextWorktreeShortcut, action: officeVocabulary.moveDownWorkspace() }
     ]
   }, [createTargetLabel, createWorktreeShortcut, nextWorktreeShortcut, previousWorktreeShortcut])
 
@@ -278,7 +278,7 @@ export default function Landing(): React.JSX.Element {
               onClick={() => openModal('add-repo')}
             >
               <FolderPlus className="size-3.5" />
-              {translate('auto.components.Landing.f9eaa9e12d', 'Add project')}
+              {officeVocabulary.registerBranchOffice()}
             </button>
 
             <button

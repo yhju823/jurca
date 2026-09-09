@@ -12,8 +12,8 @@ import { formatAgentToolPreview } from '@/lib/agent-row-tool-preview'
 import { agentNoUpdateLabel } from '@/lib/agent-row-decay-state'
 import { useAgentRowConversationName } from '@/components/dashboard/use-agent-row-conversation-name'
 import { lastEnteredDoneAt } from '@/components/dashboard/agent-finished-timestamp'
+import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
-import { formatShortTimeAgo } from '@/lib/short-time-ago'
 
 function getCompactAgentPrimary(
   agent: DashboardAgentRowData,
@@ -57,12 +57,15 @@ export function getCompactAgentSecondary(
 }
 
 function getCompactAgentTime(agent: DashboardAgentRowData, now: number): string | null {
+  if (agent.state === 'working') {
+    return null
+  }
   const doneAt = lastEnteredDoneAt(agent)
   if (doneAt !== null) {
-    return formatShortTimeAgo(doneAt, now)
+    return formatUiRelativeTime(doneAt - now)
   }
   const startedAt = agent.startedAt > 0 ? agent.startedAt : agent.entry.stateStartedAt
-  return startedAt > 0 ? formatShortTimeAgo(startedAt, now) : null
+  return startedAt > 0 ? formatUiRelativeTime(startedAt - now) : null
 }
 
 function stopActivationKeyPropagation(e: React.KeyboardEvent): void {
