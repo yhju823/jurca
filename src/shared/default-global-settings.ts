@@ -123,7 +123,7 @@ export function buildDefaultSettings(args: {
     openLinksInAppPreferencePrompted: false,
     openLinksInAppModifierInverts: false,
     terminalLinkActionPopoverEnabled: true,
-    openAgentTabsInChatByDefault: false,
+    openAgentTabsInChatByDefault: true,
     experimentalNativeChat: false,
     experimentalStructuredNativeChat: false,
     nativeChatSessionOptions: {},

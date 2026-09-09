@@ -2633,6 +2633,11 @@
         "h": "{{value0}}h",
         "m": "{{value0}}m"
       },
+      "window": {
+        "5h": "5 hours",
+        "mo": "Monthly",
+        "wk": "Weekly"
+      },
       "workspace": "Workspace · Workspace"
     }
   },

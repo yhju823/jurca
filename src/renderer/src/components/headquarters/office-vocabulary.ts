@@ -19,11 +19,25 @@ export const officeVocabulary = {
   session: () => translate('company.office.session', 'Meeting Room · Session'),
   coordinator: () => translate('company.office.coordinator', 'Team Lead · Coordinator'),
   worker: () => translate('company.office.worker', 'Team Member · Worker'),
+  self: () => translate('company.office.self', 'Me'),
+  agent: (provider: string): string =>
+    translate('company.office.agent', 'Team Lead · {{value0}}', { value0: provider }),
   explorer: () => translate('company.office.explorer', 'File Tree'),
   changes: () => translate('company.office.changes', 'Changed Files'),
   summary: () => translate('company.office.summary', 'Work Summary'),
   gitStatus: () => translate('company.office.gitStatus', 'Git Status'),
   usage: () => translate('company.office.usage', 'HQ usage'),
+  chooseProviders: () => translate('company.office.chooseProviders', 'Choose providers'),
+  providerLimit: () =>
+    translate(
+      'company.office.providerLimit',
+      'Select up to 3 providers. Extra choices are disabled.'
+    ),
+  window: (label: '5h' | 'wk' | 'mo'): string =>
+    translate(
+      `company.office.window.${label}`,
+      label === '5h' ? '5 hours' : label === 'wk' ? 'Weekly' : 'Monthly'
+    ),
   noUsage: () => translate('company.office.noUsage', 'Usage information unavailable'),
   noData: () => translate('company.office.noData', 'No information'),
   unmeasurable: () => translate('company.office.unmeasurable', 'Not measurable'),

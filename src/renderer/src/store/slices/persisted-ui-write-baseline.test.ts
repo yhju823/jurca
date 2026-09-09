@@ -31,6 +31,7 @@ function makeBaseline(overrides: Partial<PersistedUIWriteBaseline> = {}): Persis
     acknowledgedAgentsByPaneKey: {},
     activityClearedAtByPaneKey: {},
     manuallyUnreadTurnsByPaneKey: {},
+    headquartersUsageProviders: [],
     ...overrides
   }
 }
@@ -134,6 +135,12 @@ describe('persistedUIWriteFieldsToWireUpdate', () => {
     const update = persistedUIWriteFieldsToWireUpdate({ filterRepoIds })
     expect(update.filterRepoIds).toEqual(['r1'])
     expect(update.filterRepoIds).not.toBe(filterRepoIds)
+  })
+
+  it('copies headquarters provider selections to the durable UI patch', () => {
+    expect(
+      persistedUIWriteFieldsToWireUpdate({ headquartersUsageProviders: ['claude', 'grok'] })
+    ).toEqual({ headquartersUsageProviders: ['claude', 'grok'] })
   })
 
   it('passes same-name fields through and never invents keys', () => {

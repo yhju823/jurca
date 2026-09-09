@@ -1,6 +1,12 @@
 import type { AppState } from '../../types'
 import type { PersistedTrustedOrcaHooks } from '../../../../../shared/orca-yaml-hook-types'
 import type { PersistedUIState } from '../../../../../shared/persisted-ui-state-types'
+
+export const sanitizeHeadquartersUsageProviders = (ui: PersistedUIState): string[] =>
+  Array.isArray(ui.headquartersUsageProviders) &&
+  ui.headquartersUsageProviders.every((provider) => typeof provider === 'string')
+    ? [...new Set(ui.headquartersUsageProviders)].slice(0, 3)
+    : []
 import type {
   TaskViewPresetId,
   TopLevelView,

@@ -272,6 +272,9 @@ export function createUiPreferenceActions(set: UISliceSet, get: UISliceGet): Par
         window.api.ui.set({ statusBarItems: updated }).catch(console.error)
         return { statusBarItems: updated }
       }),
+    headquartersUsageProviders: [],
+    setHeadquartersUsageProviders: (providers) =>
+      set({ headquartersUsageProviders: [...new Set(providers)].slice(0, 3) }),
 
     agentDashboardDrawerOpen: false,
     setAgentDashboardDrawerOpen: (open) => set({ agentDashboardDrawerOpen: open }),

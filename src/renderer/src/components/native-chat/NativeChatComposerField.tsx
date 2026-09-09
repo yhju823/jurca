@@ -189,8 +189,8 @@ export function NativeChatComposerField({
               // Why: always-on hairline (token-level border, not focus ring) —
               // no focus/click border flash. The box is a container, not a
               // focus target.
-              'rounded-lg border border-border p-1.5 shadow-xs',
-              'bg-muted/50 dark:bg-input/40'
+              'rounded-2xl border border-border p-1.5 shadow-xs',
+              'bg-card/80 dark:bg-input/40'
             )}
           >
             {imageAttachments.length > 0 ? (

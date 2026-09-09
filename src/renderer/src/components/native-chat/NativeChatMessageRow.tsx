@@ -1,3 +1,4 @@
+import { CircleUserRound } from 'lucide-react'
 import { memo, useCallback, useMemo, useRef } from 'react'
 import CommentMarkdown, {
   type CommentMarkdownLinkClickHandler
@@ -8,7 +9,11 @@ import {
   isSubagentGroupFallbackText,
   subagentGroupBlocks
 } from '../../../../shared/native-chat-subagent-summary'
-import { isSubagentGroupBlock, type NativeChatMessage } from '../../../../shared/native-chat-types'
+import {
+  isSubagentGroupBlock,
+  type NativeChatMessage,
+  type NativeChatSession
+} from '../../../../shared/native-chat-types'
 import { splitNativeChatBlocks } from './native-chat-tool-fold'
 import { NativeChatToolRun } from './NativeChatToolRun'
 import { NativeChatNoticeRow } from './NativeChatNoticeRow'
@@ -20,6 +25,8 @@ import {
   ProviderFrameRow
 } from './NativeChatTranscriptChrome'
 import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client'
+import { ProviderIcon } from '../status-bar/tooltip'
+import { officeVocabulary } from '../headquarters/office-vocabulary'
 
 /** One message: its prose first, then a collapsible run folding all of the
  *  turn's tool activity. Monochrome per STYLEGUIDE: user prompts read as a
@@ -28,6 +35,9 @@ import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client'
  *  keep their block identity, so only the changed row re-renders. */
 export const MessageRow = memo(function MessageRow({
   message,
+  agent,
+  senderLabel,
+  showSenderHeader = false,
   expandSignal,
   activeTurnIsWorking,
   onScrollMessageToTop,
@@ -39,6 +49,9 @@ export const MessageRow = memo(function MessageRow({
   runtimeContext
 }: {
   message: NativeChatMessage
+  agent?: NativeChatSession['agent']
+  senderLabel?: string
+  showSenderHeader?: boolean
   expandSignal: boolean
   activeTurnIsWorking?: boolean
   /** Align this message's top to the top of the scroll viewport. */
@@ -81,6 +94,38 @@ export const MessageRow = memo(function MessageRow({
   const isReasoning = message.role === 'reasoning'
   const isSystem = message.role === 'system'
   const providerFrame = message.blocks.find((block) => block.type === 'text' && block.providerFrame)
+  const resolvedSenderLabel =
+    senderLabel ?? (isUser ? officeVocabulary.self() : officeVocabulary.agent('Agent'))
+  const senderHeader =
+    !isReasoning && !isSystem && showSenderHeader ? (
+      <div
+        className={cn(
+          'mb-1.5 flex items-center gap-2 text-xs text-muted-foreground',
+          isUser && 'justify-end'
+        )}
+      >
+        <span className="flex size-6 items-center justify-center rounded-full border border-border bg-secondary text-muted-foreground">
+          {isUser ? (
+            <CircleUserRound className="size-3.5" />
+          ) : (
+            <ProviderIcon provider={agent ?? 'claude'} />
+          )}
+        </span>
+        <span className="font-medium text-foreground">{resolvedSenderLabel}</span>
+        <NativeChatMessageTimestamp timestamp={message.timestamp} />
+      </div>
+    ) : !isReasoning && !isSystem && senderLabel !== undefined ? (
+      <NativeChatMessageTimestamp
+        timestamp={message.timestamp}
+        className={cn('mt-1 block w-fit', isUser && 'ml-auto')}
+      />
+    ) : isUser ? (
+      <NativeChatMessageTimestamp
+        timestamp={message.timestamp}
+        focusable
+        className="pointer-events-none select-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+      />
+    ) : null
 
   const scrollToTop = useCallback(() => {
     if (rowRef.current) {
@@ -104,6 +149,7 @@ export const MessageRow = memo(function MessageRow({
   if (notice?.type === 'text') {
     return (
       <div ref={rowRef}>
+        {senderHeader}
         <NativeChatNoticeRow
           block={notice}
           onLinkClick={onLinkClick}
@@ -116,6 +162,7 @@ export const MessageRow = memo(function MessageRow({
   if (providerFrame) {
     return (
       <div ref={rowRef}>
+        {senderHeader}
         <ProviderFrameRow block={providerFrame} />
       </div>
     )
@@ -124,9 +171,8 @@ export const MessageRow = memo(function MessageRow({
   if (isUser) {
     return (
       <div ref={rowRef} className="group relative flex flex-col items-end gap-0.5">
-        {/* User turns get a distinct muted fill (not the card/canvas color) so
-            the prompt reads apart from the assistant's body copy. */}
-        <div className="max-w-[85%] rounded-lg rounded-tr-sm bg-muted px-3.5 py-2.5 text-sm text-foreground">
+        {senderHeader}
+        <div className="max-w-[85%] rounded-lg rounded-tr-sm bg-primary px-3.5 py-2.5 text-sm text-primary-foreground">
           {markdown ? (
             <>
               <NativeChatImageAttachments
@@ -150,11 +196,6 @@ export const MessageRow = memo(function MessageRow({
             />
           )}
         </div>
-        <NativeChatMessageTimestamp
-          timestamp={message.timestamp}
-          focusable
-          className="pointer-events-none select-none opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
-        />
         {deliveryFailed ? (
           <div className="max-w-[85%] text-[11px] text-destructive/80">
             {translate(
@@ -175,12 +216,13 @@ export const MessageRow = memo(function MessageRow({
     <div
       ref={rowRef}
       className={cn(
-        'group relative max-w-full select-text text-sm leading-relaxed text-foreground',
+        'group relative max-w-full select-text rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm leading-relaxed text-foreground',
         // Reasoning is the agent thinking aloud — quieter, italic, like an aside.
         isReasoning && 'border-l-2 border-border/60 pl-3 italic text-muted-foreground',
         isSystem && 'text-xs text-muted-foreground'
       )}
     >
+      {senderHeader}
       <NativeChatImageAttachments
         blocks={prose}
         runtimeContext={runtimeContext}

@@ -13,6 +13,8 @@ import { NativeChatTypingIndicatorRow } from './NativeChatTypingIndicatorRow'
 import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client'
 import type { NativeChatTurnActivity } from './native-chat-turn-activity'
 import { NativeChatTurnActivityLine } from './NativeChatTurnActivityLine'
+import { formatAgentTypeLabel } from '@/lib/agent-status'
+import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 
 export { ProviderFrameRow } from './NativeChatTranscriptChrome'
 
@@ -220,6 +222,9 @@ export function NativeChatMessageList({
             </div>
           ) : null}
           {messages.map((message, index) => {
+            const sender = message.role === 'user' ? 'user' : 'agent'
+            const previousMessage = messages[index - 1]
+            const previousSender = previousMessage?.role === 'user' ? 'user' : 'agent'
             const turnKey = turnKeys[index]
             const isCurrentTurn = currentTurnKey
               ? turnKey === currentTurnKey
@@ -234,6 +239,13 @@ export function NativeChatMessageList({
               <Fragment key={message.id}>
                 <MessageRow
                   message={message}
+                  agent={session.agent}
+                  senderLabel={
+                    sender === 'user'
+                      ? officeVocabulary.self()
+                      : officeVocabulary.agent(formatAgentTypeLabel(session.agent))
+                  }
+                  showSenderHeader={index === 0 || sender !== previousSender}
                   expandSignal={expandSignal}
                   // A missing transcript lifecycle is not evidence that the turn
                   // ended. Structured sessions and legacy live hooks still expose

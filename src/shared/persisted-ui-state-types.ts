@@ -119,6 +119,8 @@ export type PersistedUIState = {
   /** One-shot migration flag for adding the default-on Grok status item. */
   _grokStatusBarDefaultAdded?: boolean
   statusBarItems: StatusBarItem[]
+  /** Provider ids selected for the headquarters usage strip; empty means use active defaults. */
+  headquartersUsageProviders?: string[]
   statusBarVisible: boolean
   /** Why: this is client-side presentation, not a provider/account or execution-host setting. */
   usagePercentageDisplay?: UsagePercentageDisplay

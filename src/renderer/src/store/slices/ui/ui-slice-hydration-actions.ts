@@ -59,6 +59,7 @@ import {
   sanitizeShowDotfilesByWorktree,
   sanitizeWorkspaceCleanupDismissals,
   sanitizePersistedSidebarWidth,
+  sanitizeHeadquartersUsageProviders,
   hydratedUIPartialMatchesState,
   migrateStatusBarItems,
   clampPetSize
@@ -200,6 +201,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
           workspaceBoardColumnWidth: clampWorkspaceBoardColumnWidth(ui.workspaceBoardColumnWidth),
           syncTaskStatusFromWorkspaceBoard: ui.syncTaskStatusFromWorkspaceBoard === true,
           statusBarItems: statusBarItemsWithGrok,
+          headquartersUsageProviders: sanitizeHeadquartersUsageProviders(ui),
           statusBarVisible: ui.statusBarVisible ?? true,
           usagePercentageDisplay: normalizeUsagePercentageDisplay(ui.usagePercentageDisplay),
           statusBarUsageMode: normalizeStatusBarUsageMode(ui.statusBarUsageMode),
