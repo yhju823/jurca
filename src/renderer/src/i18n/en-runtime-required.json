@@ -63,7 +63,8 @@
         "6ca6ff404e": "ORCA",
         "76a95f7f47": "Create",
         "ce44fad849": "Missing dependencies",
-        "f05d237049": "Add a project first"
+        "f05d237049": "Add a project first",
+        "f9eaa9e12d": "Add project"
       },
       "LinearIssueTextEditor": {
         "00fa439dc7": "title",
@@ -1876,7 +1877,9 @@
         "SidebarHeader": {
           "49f62c5665": "Workspace board",
           "5c9c7c16aa": "Add a project to create workspaces",
+          "92154beb7e": "New workspace",
           "a30e34eb5c": "Close workspace board",
+          "addProject": "Add project",
           "projects": "Projects",
           "spaces": "Spaces",
           "views": "Sidebar view"
@@ -2252,9 +2255,6 @@
             "d7a0668acc": "opencode-go",
             "fda8146810": "Open Kimi usage details",
             "grokUsageAria": "Open Grok usage details"
-          },
-          "UsageRosterPanel": {
-            "openDetails": "Open usage details"
           },
           "WorkspaceSpaceCompactPanel": {
             "2837dc7c72": "cancelling",
@@ -2636,6 +2636,8 @@
       },
       "createMeetingRoom": "Create meeting room",
       "createWorkspace": "Create team space",
+      "participantLead": "Team Lead",
+      "participantMember": "Team Member",
       "resetUnit": {
         "d": "{{value0}}d",
         "h": "{{value0}}h",
