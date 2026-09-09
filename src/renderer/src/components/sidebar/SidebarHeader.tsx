@@ -14,6 +14,7 @@ import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { useNow } from '@/hooks/use-now'
+import { branchName } from '@/lib/git-utils'
 
 type SidebarHeaderProps = {
   onWorkspaceBoardMenuOpenChange: (open: boolean) => void
@@ -105,8 +106,8 @@ const SidebarHeader = React.memo(function SidebarHeader({
   )
 
   return (
-    <div className="mt-2 flex h-8 min-w-0 items-center justify-between gap-1.5 px-2">
-      <div className="flex min-w-0 items-center gap-1">
+    <div className="mt-2 flex min-h-8 min-w-0 items-start justify-between gap-1.5 px-2 py-1">
+      <div className="flex min-w-0 items-start gap-1">
         <div className="min-w-0 pl-2">
           <span
             className="block truncate text-xs font-semibold text-muted-foreground/80"
@@ -122,7 +123,14 @@ const SidebarHeader = React.memo(function SidebarHeader({
               {summaryItems.map((item) => (
                 <span key={item.state} className="inline-flex shrink-0 items-center gap-1">
                   <AgentStateDot state={item.state} size="sm" title={null} />
-                  <span>{`${officeVocabulary.state(item.state)} ${item.count}`}</span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span>{`${officeVocabulary.stateShort(item.state)} ${item.count}`}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {officeVocabulary.stateWithOriginal(item.state)}
+                    </TooltipContent>
+                  </Tooltip>
                 </span>
               ))}
             </span>
@@ -217,13 +225,20 @@ const SidebarHeader = React.memo(function SidebarHeader({
                           {pending.worktree?.displayName}
                         </span>
                         <span className="block truncate text-[10px] text-muted-foreground">
-                          {pending.worktree?.branch}
+                          {pending.worktree?.branch ? branchName(pending.worktree.branch) : null}
                         </span>
                       </span>
                       <span className="shrink-0 text-right text-[10px] text-muted-foreground">
-                        <span className="inline-flex rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">
-                          {officeVocabulary.state(pending.state)}
-                        </span>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">
+                              {officeVocabulary.stateShort(pending.state)}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {officeVocabulary.stateWithOriginal(pending.state)}
+                          </TooltipContent>
+                        </Tooltip>
                         <span className="block">
                           {formatUiRelativeTime(pending.updatedAt - now)}
                         </span>

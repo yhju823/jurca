@@ -95,5 +95,29 @@ export const officeVocabulary = {
       case 'failed':
         return translate('company.office.agentState.failed', 'Failed')
     }
-  }
+  },
+  stateShort: (state: OfficeAgentState): string => {
+    switch (state) {
+      case 'working':
+      case 'monitoring':
+        return translate('company.office.agentState.workingShort', 'Working')
+      case 'waiting':
+        return translate('company.office.agentState.waitingShort', 'Waiting')
+      case 'blocked':
+        return translate('company.office.agentState.blockedShort', 'Awaiting review')
+      case 'permission':
+        return translate('company.office.agentState.permissionShort', 'Needs attention')
+      case 'idle':
+        return translate('company.office.agentState.idleShort', 'Idle')
+      case 'unverifiable':
+        return translate('company.office.agentState.unverifiableShort', 'No recent update')
+      case 'done':
+        return translate('company.office.agentState.doneShort', 'Done')
+      case 'interrupted':
+        return translate('company.office.agentState.interruptedShort', 'Interrupted')
+      case 'failed':
+        return translate('company.office.agentState.failedShort', 'Failed')
+    }
+  },
+  stateWithOriginal: (state: OfficeAgentState): string => officeVocabulary.state(state)
 }

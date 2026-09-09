@@ -295,7 +295,7 @@ describe('SidebarHeader', () => {
     const headerRow = container.querySelector('.mt-2')
     const headerClasses = new Set(headerRow?.className.split(/\s+/) ?? [])
     expect(headerClasses.has('flex-wrap')).toBe(false)
-    expect(headerClasses.has('h-8')).toBe(true)
+    expect(headerClasses.has('min-h-8')).toBe(true)
     expect(container.querySelector('[aria-label="View activity"]')).toBeTruthy()
     expect(container.querySelector('[aria-label="Add Project"]')).toBeNull()
     expect(container.querySelector('[aria-label="Create"]')).toBeTruthy()
