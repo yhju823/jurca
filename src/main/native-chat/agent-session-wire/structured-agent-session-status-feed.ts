@@ -20,6 +20,7 @@ import type {
 } from '../../../shared/agent-session-wire'
 import { projectStructuredAgentSessionStatusSummary } from '../../../shared/structured-agent-session-projection'
 import type { AgentSessionJournal } from '../agent-session-journal/journal-store'
+import type { StructuredAgentSessionHostDeps } from './structured-agent-session-host-types'
 import { structuredAgentSessionProviderSessionMetadata } from './structured-agent-session-history-result'
 
 export type StructuredAgentSessionStatusSubscriber = {
@@ -35,6 +36,7 @@ type StatusFeedSession = {
 export type StructuredAgentSessionStatusFeedDeps = {
   sessions: ReadonlyMap<string, StatusFeedSession>
   getRecord: (sessionId: string) => AgentSessionRecord | null
+  resolveClaudeAccountId?: (record: AgentSessionRecord) => string | null
   now: () => number
   /** Every projection change, whether or not anyone is subscribed. `replay` marks a re-projection
    *  of state the host already knew (restore, an arriving subscriber) rather than a journal edge. */
@@ -51,6 +53,7 @@ function summariesEqual(a: AgentSessionStatusSummary, b: AgentSessionStatusSumma
     (a.status !== 'idle' || a.updatedAt === b.updatedAt) &&
     a.latestPrompt === b.latestPrompt &&
     a.model === b.model &&
+    a.claudeAccountId === b.claudeAccountId &&
     a.toolName === b.toolName &&
     a.toolInput === b.toolInput &&
     a.lastAssistantMessage === b.lastAssistantMessage &&
@@ -63,6 +66,24 @@ export class StructuredAgentSessionStatusFeed {
   private readonly published = new Map<string, AgentSessionStatusSummary>()
 
   constructor(private readonly deps: StructuredAgentSessionStatusFeedDeps) {}
+
+  /** The host's feed, wired to its deps lazily because it is built while the host is still constructing. */
+  static forHost(
+    hostDeps: () => Pick<
+      StructuredAgentSessionHostDeps,
+      'store' | 'resolveClaudeAccountId' | 'onSessionStatusChanged'
+    >,
+    sessions: StructuredAgentSessionStatusFeedDeps['sessions'],
+    now: () => number
+  ): StructuredAgentSessionStatusFeed {
+    return new StructuredAgentSessionStatusFeed({
+      sessions,
+      getRecord: (sessionId) => hostDeps().store.getRecord(sessionId),
+      resolveClaudeAccountId: (record) => hostDeps().resolveClaudeAccountId?.(record) ?? null,
+      now,
+      onStatusChanged: (summary, options) => hostDeps().onSessionStatusChanged?.(summary, options)
+    })
+  }
 
   /** Opens with every session this host has projected, live ones re-read, then only changes. */
   subscribe(subscriber: StructuredAgentSessionStatusSubscriber): () => void {
@@ -122,6 +143,8 @@ export class StructuredAgentSessionStatusFeed {
     // The journal has no model: the record's acknowledged options are where an owner
     // handoff or a mid-session switch lands, so the row follows whichever is in force.
     const model = normalizeOptionalField(record?.options?.model, AGENT_MODEL_MAX_LENGTH)
+    const claudeAccountId =
+      record?.provider === 'claude' ? this.deps.resolveClaudeAccountId?.(record) : null
     return {
       sessionId,
       workspaceId: session.params.location.workspaceId,
@@ -132,6 +155,7 @@ export class StructuredAgentSessionStatusFeed {
         : {}),
       ...(model ? { model } : {}),
       ...(providerSession ? { providerSession } : {}),
+      ...(claudeAccountId ? { claudeAccountId } : {}),
       updatedAt: journal.lastActivityAt() || this.deps.now()
     }
   }

@@ -7,6 +7,7 @@ import { supportsCodexStructuredLocation } from '../codex/codex-structured-locat
 import { supportsClaudeStructuredLocation } from '../claude/claude-structured-location-support'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/structured-agent-session-registry'
 import { resolveStructuredAgentSessionCreateSupport } from '../native-chat/structured-agent-session-create-support'
+import { claudeManagedHomeForNewSession } from '../native-chat/claude-structured-managed-account-support'
 import {
   resolveCommittedStructuredAgentSessionAdoptionIntent,
   resolveStructuredAgentSessionAdoptionForCreate
@@ -133,6 +134,12 @@ export class OrcaRuntimeWithResolveRecoveredStructuredTuiTranscript extends Orca
       return this.resolveStructuredAgentSessionIntent(input, async ({ launchEnv, location }) => {
         return (
           launchEnv.CLAUDE_CONFIG_DIR?.trim() ||
+          (await claudeManagedHomeForNewSession({
+            settings: this.requireStore().getSettings(),
+            wslDistro: location.wslDistro,
+            resolveManagedConfigDir: (accountId) =>
+              this.accounts.resolveClaudeManagedConfigDirectory(accountId)
+          })) ||
           this.accounts
             .getClaudeConfigDirectory(
               location.wslDistro

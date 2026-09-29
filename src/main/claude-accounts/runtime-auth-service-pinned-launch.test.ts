@@ -157,4 +157,22 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     expect(preparation.runtime).toBe('wsl')
     expect(preparation.pinnedAccountId).toBeUndefined()
   })
+
+  it('hands a frozen structured session its own account dir without touching shared state', async () => {
+    const { service, store, authPathB } = await createPinnedFixture()
+    const syncSpy = vi.spyOn(service, 'syncForCurrentSelection')
+    store.updateSettings.mockClear()
+
+    await expect(service.resolvePinnedConfigDir('account-b')).resolves.toBe(realpathSync(authPathB))
+    await expect(service.resolvePinnedConfigDir('gone')).resolves.toBeNull()
+
+    expect(syncSpy).not.toHaveBeenCalled()
+    expect(store.updateSettings).not.toHaveBeenCalled()
+  })
+
+  it('answers null for a frozen structured session on macOS, keeping the ambient dir', async () => {
+    const { service } = await createPinnedFixture({ platform: 'darwin' })
+
+    await expect(service.resolvePinnedConfigDir('account-b')).resolves.toBeNull()
+  })
 })

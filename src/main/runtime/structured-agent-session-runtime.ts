@@ -24,6 +24,7 @@ import { StructuredAgentSessionAdapterRouter } from '../native-chat/agent-sessio
 import type { StructuredAgentSessionHandoffTransport } from '../native-chat/agent-session-wire/structured-agent-session-handoff-types'
 import { setStructuredAgentSessionHost } from '../native-chat/agent-session-wire/structured-agent-session-registry'
 import {
+  findClaudeManagedAccountIdByHome,
   readClaudeManagedAccountGateSettings,
   type ClaudeManagedAccountGateSettings
 } from '../native-chat/claude-structured-managed-account-support'
@@ -295,6 +296,16 @@ async function install(deps: StructuredAgentSessionRuntimeDeps): Promise<Install
         : {}),
       onEventSinkError: ({ sessionId, error }) =>
         deps.onError?.({ scope: `structured-agent-session-journal:${sessionId}`, error }),
+      ...(deps.getClaudeManagedAccountGateSettings
+        ? {
+            resolveClaudeAccountId: (record: AgentSessionRecord) =>
+              findClaudeManagedAccountIdByHome(
+                readClaudeManagedAccountGateSettings(deps.getClaudeManagedAccountGateSettings!)
+                  ?.claudeManagedAccounts,
+                record.accountHome.path
+              )
+          }
+        : {}),
       ...(deps.onSessionStatusChanged
         ? { onSessionStatusChanged: deps.onSessionStatusChanged }
         : {}),

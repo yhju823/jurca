@@ -58,6 +58,10 @@ export class RuntimeAccountController {
     return this.services?.claudeAccounts.getRuntimeConfigDir(target) ?? null
   }
 
+  async resolveClaudeManagedConfigDirectory(accountId: string): Promise<string | null> {
+    return (await this.services?.claudeAccounts.resolveManagedConfigDir(accountId)) ?? null
+  }
+
   getSnapshot(): AccountsSnapshot {
     const { claudeAccounts, codexAccounts, rateLimits } = this.requireServices()
     return {

@@ -38,8 +38,10 @@ export function useStructuredAgentSessionOutbox(args: {
   target: RuntimeClientTarget
   fence: number | null
   submissions: readonly AgentJournalSubmission[]
+  /** Told when the host refuses a send, so a session with no live owner can be resumed. */
+  onSendRefused?: (code: string, clientMessageId: string) => void
 }) {
-  const { fence, sessionId, submissions, target } = args
+  const { fence, onSendRefused, sessionId, submissions, target } = args
   const targetKey = target.kind === 'local' ? 'local' : `environment:${target.environmentId}`
   const [outbox, setOutbox] = useState<StructuredAgentSessionOutboxEntry[]>(() =>
     readOutbox(sessionId)
@@ -150,6 +152,7 @@ export function useStructuredAgentSessionOutbox(args: {
           outboxRef.current = updated
           setOutbox(updated)
           writeOutbox(sessionId, updated)
+          onSendRefused?.(result.refusal.code, next.clientMessageId)
           return
         }
         const submission = result.value.submission
@@ -207,7 +210,7 @@ export function useStructuredAgentSessionOutbox(args: {
           dispatchingRef.current = false
         }
       })
-  }, [fence, outbox, sessionId, target])
+  }, [fence, onSendRefused, outbox, sessionId, target])
 
   // A transport-side unknown may never have reached the host, and nothing else
   // moves it out of `unconfirmed`, so one wedges the whole FIFO queue. Re-issuing

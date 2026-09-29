@@ -118,13 +118,18 @@ export function markClaudePtyExited(ptyId: string): void {
  * children of this process and cannot survive a restart, so seeding them back on the
  * next launch would hold the gate closed for a process that is provably gone.
  */
-export function markClaudeStructuredChildSpawned(childKey: string): void {
+export function markClaudeStructuredChildSpawned(childKey: string, ownedAccountId?: string): void {
   liveClaudePtyIds.add(structuredChildGateId(childKey))
+  // A chat frozen to its account's own dir owns that dir's refresh token, like a tab-pinned PTY.
+  if (ownedAccountId) {
+    pinnedAccountIdByPtyId.set(structuredChildGateId(childKey), ownedAccountId)
+  }
 }
 
 export function markClaudeStructuredChildExited(childKey: string): void {
   const hadLivePtys = liveClaudePtyIds.size > 0
   liveClaudePtyIds.delete(structuredChildGateId(childKey))
+  pinnedAccountIdByPtyId.delete(structuredChildGateId(childKey))
   notifyDrainedOnTransition(hadLivePtys)
 }
 

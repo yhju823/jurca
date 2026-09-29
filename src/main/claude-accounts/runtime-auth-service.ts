@@ -40,6 +40,12 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
     return pinned ? { ...preparation, pinnedFallback: pinned.fallback } : preparation
   }
 
+  /** The account's own managed dir when a pinned host launch can use it; null on any pinned-launch fallback. */
+  async resolvePinnedConfigDir(accountId: string): Promise<string | null> {
+    const pinned = await this.preparePinnedLaunch({ runtime: 'host' }, accountId)
+    return 'configDir' in pinned ? pinned.configDir : null
+  }
+
   // Why: a pinned launch reads the account's own managed dir directly, so it must not touch the
   // shared runtime dir, lastSyncedAccountId, or the active selection that syncForCurrentSelection owns.
   private async preparePinnedLaunch(

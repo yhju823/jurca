@@ -196,6 +196,28 @@ describe('useStructuredAgentSessionOutbox', () => {
     ).toBe(firstId)
   })
 
+  it('reports a refused send with its code and message id', async () => {
+    mocks.call.mockResolvedValueOnce(refusedResult('agent_session_ownership_unknown'))
+    const onSendRefused = vi.fn()
+    const { result } = renderHook(() =>
+      useStructuredAgentSessionOutbox({
+        sessionId: 'session-1',
+        target: LOCAL_TARGET,
+        fence: 1,
+        submissions: [],
+        onSendRefused
+      })
+    )
+
+    act(() => expect(result.current.send('hello')).toBe(true))
+
+    await waitFor(() => expect(onSendRefused).toHaveBeenCalledTimes(1))
+    expect(onSendRefused).toHaveBeenCalledWith(
+      'agent_session_ownership_unknown',
+      result.current.outbox[0]?.clientMessageId
+    )
+  })
+
   it('persists and dispatches an attachment-only structured send', async () => {
     mocks.call.mockResolvedValue(acceptedResult(1))
     const { result } = renderHook(() =>

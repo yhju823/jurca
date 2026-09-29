@@ -7,6 +7,7 @@ import { LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host'
 import type { AgentSessionRecordStore } from '../runtime/agent-session-record-store'
 import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/structured-agent-session-adapter'
 import { claudeStructuredAuthPolicyForSettings } from '../claude-accounts/claude-structured-auth-policy'
+import { CLAUDE_AUTH_ENV_CONFLICT_MESSAGE } from '../claude-accounts/environment'
 import type { ClaudeManagedAccountGateSettings } from '../native-chat/claude-structured-managed-account-support'
 import {
   CLAUDE_DEFAULT_SETTING_SOURCES,
@@ -381,6 +382,80 @@ describe('claude structured launch resolution', () => {
       await expect(
         resolverWithGate(() => null)({ identity: identityAt('leaf-current') })
       ).rejects.toBeInstanceOf(AgentSessionPreSpawnError)
+    })
+
+    describe('a session frozen to its own managed account dir', () => {
+      const FROZEN = record({
+        accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/managed/host-1' }
+      })
+      const OTHER_ACTIVE: ClaudeManagedAccountGateSettings = {
+        claudeManagedAccounts: [managedAccount('host-1', 'host'), managedAccount('host-2', 'host')],
+        activeClaudeManagedAccountId: 'host-2',
+        activeClaudeManagedAccountIdsByRuntime: { host: 'host-2', wsl: {} }
+      }
+
+      function frozenResolver(
+        gate: ClaudeManagedAccountGateSettings,
+        overlay?: Record<string, string>
+      ) {
+        return createClaudeStructuredLaunchResolver({
+          store: { getRecord: () => FROZEN } as unknown as AgentSessionRecordStore,
+          resolveWorkspacePath: async (id) => `/repos/${id}`,
+          resolveCommand: () => '/usr/local/bin/claude',
+          resolveAuthPolicy: () => claudeStructuredAuthPolicyForSettings(gate),
+          readManagedAccountGate: () => gate,
+          ...(overlay ? { resolveEnv: () => overlay } : {})
+        })
+      }
+
+      it('launches under its own dir even after the default moved to another account', async () => {
+        await expect(frozenResolver(OTHER_ACTIVE)({ identity: IDENTITY })).resolves.toMatchObject({
+          claudeConfigDir: '/managed/host-1',
+          claudeAccountId: 'host-1'
+        })
+      })
+
+      // Regression: the managed dir has no settings.json, so without this Orca's SessionStart hook
+      // never fires and every new frozen chat times out waiting for its start proof.
+      it("loads the user's own settings so Orca's SessionStart hook still fires", async () => {
+        const userDir = mkdtempSync(join(tmpdir(), 'claude-user-settings-'))
+        writeFileSync(join(userDir, 'settings.json'), '{}')
+        const previous = process.env.CLAUDE_CONFIG_DIR
+        process.env.CLAUDE_CONFIG_DIR = userDir
+        try {
+          const frozen = await frozenResolver(OTHER_ACTIVE)({ identity: IDENTITY })
+          expect(frozen.options.extraArgs).toMatchObject({
+            settings: join(userDir, 'settings.json')
+          })
+          const ambient = await resolverFor(record())({ identity: IDENTITY })
+          expect(ambient.options.extraArgs).not.toHaveProperty('settings')
+        } finally {
+          if (previous === undefined) {
+            delete process.env.CLAUDE_CONFIG_DIR
+          } else {
+            process.env.CLAUDE_CONFIG_DIR = previous
+          }
+        }
+      })
+
+      it('treats the account as the only auth even when the default was deselected', async () => {
+        const deselected: ClaudeManagedAccountGateSettings = {
+          ...OTHER_ACTIVE,
+          activeClaudeManagedAccountId: null,
+          activeClaudeManagedAccountIdsByRuntime: { host: null, wsl: {} }
+        }
+        await expect(
+          frozenResolver(deselected, { ANTHROPIC_API_KEY: 'sk-ant-AMBIENT' })({
+            identity: IDENTITY
+          })
+        ).rejects.toThrow(CLAUDE_AUTH_ENV_CONFLICT_MESSAGE)
+      })
+
+      it('refuses when the default is WSL-only and the record names no managed dir', async () => {
+        await expect(
+          resolverWithGate(() => WSL_ONLY_NORMALIZED)({ identity: identityAt('leaf-current') })
+        ).rejects.toBeInstanceOf(AgentSessionPreSpawnError)
+      })
     })
 
     it('keeps resolving when no gate is wired, so other embedders are unaffected', async () => {

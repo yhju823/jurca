@@ -38,6 +38,16 @@
 - 기존에 Orca(오르카)가 설치돼 있어도 상관없습니다 — Jurca는 앱 이름·설치 경로·CLI(`jurca`)·데몬 폴더가 전부 분리돼 있어 같이 설치해 동시에 실행할 수 있습니다.
 - 전체 릴리스 목록: [Releases](https://github.com/yhju823/jurca/releases)
 
+### 개발 중 재설치 (Windows)
+
+소스를 고친 뒤 바로 내 PC의 설치본에 반영하고 싶을 때, 빌드 → 실행 중인 Jurca 종료 → 설치 → 재실행을 한 번에:
+
+```bash
+pnpm run reinstall:win
+```
+
+이미 만들어 둔 `dist/Jurca-windows-setup.exe`를 다시 빌드하지 않고 그대로 설치만 하려면 `pnpm run reinstall:win --skip-build`.
+
 ### 이번 커스터마이징에서 바뀐 것
 
 - **브랜드**: 앱 이름·창 제목·트레이(작업표시줄) 툴팁·CLI 실행기(`jurca.exe`/`jurca.cmd`)를 Orca → Jurca로 전환. 기존 Orca 설치본과 완전히 분리된 설치 경로/데이터 폴더 사용.

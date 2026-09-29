@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo } from 'react'
-import { Gauge, ListFilter } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Gauge, ListFilter, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -30,6 +30,38 @@ import {
 import { handleClaudeAccountCardClick } from './claude-account-card-click'
 import { usageStripCopy } from './usage-strip-copy'
 import { cn } from '@/lib/utils'
+
+/** Manual refresh: the periodic poll is minutes apart, so a just-spent limit can look stale. */
+function UsageRefreshButton(): React.JSX.Element {
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async (): Promise<void> => {
+    if (refreshing) {
+      return
+    }
+    setRefreshing(true)
+    try {
+      const { refreshRateLimits, fetchInactiveClaudeAccountUsage } = useAppStore.getState()
+      await Promise.all([refreshRateLimits(), fetchInactiveClaudeAccountUsage()])
+    } finally {
+      setRefreshing(false)
+    }
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="size-5 text-muted-foreground hover:text-foreground"
+      onClick={() => void refresh()}
+      disabled={refreshing}
+      title={usageStripCopy.refresh()}
+      aria-label={usageStripCopy.refresh()}
+      data-testid="headquarters-usage-refresh"
+    >
+      <RefreshCw className={cn('size-3', refreshing && 'animate-spin')} aria-hidden="true" />
+    </Button>
+  )
+}
 
 const PROVIDER_KEYS = [
   'claude',
@@ -268,6 +300,7 @@ export const HeadquartersUsageStrip = (): React.JSX.Element => {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {usageStripCopy.usage()}
           </h2>
+          <UsageRefreshButton />
         </div>
         {providers.length > 0 ? (
           <ProviderPicker providers={providers} selected={selectedIds} onToggle={toggleProvider} />

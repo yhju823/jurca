@@ -14946,6 +14946,13 @@
       "deliveryFailed": "새 {{agent}} 세션은 시작되었지만 컨텍스트를 보내지 못했습니다.",
       "launchFailed": "새 {{agent}} 세션을 시작할 수 없습니다."
     },
+    "native": {
+      "chat": {
+        "NativeChatStructuredSession": {
+          "restartFailed": "채팅을 다시 시작하지 못했어요: {{reason}}"
+        }
+      }
+    },
     "terminalPane": {
       "TerminalContextMenu": {
         "copySessionId": "세션 ID 복사",
@@ -14959,7 +14966,7 @@
         "openedSession": "{{email}} 계정으로 새 세션을 열었어요",
         "setDefault": "앞으로 새 세션은 {{email}} 계정을 사용해요",
         "alreadyCurrent": "이미 {{email}} 계정을 사용 중이에요.",
-        "setDefaultFailed": "Claude 계정을 바꾸지 못했어요. 변경된 내용은 없어요.",
+        "setDefaultFailed": "Claude 계정을 바꾸지 못했어요: {{reason}} 변경된 내용은 없어요.",
         "accountMissing": "해당 Claude 계정이 더 이상 없어요. 변경된 내용은 없어요.",
         "unsupportedRuntime": "macOS와 WSL에서는 아직 세션별 Claude 계정을 지원하지 않아요. 변경된 내용은 없어요.",
         "unsupportedWorkspace": "Claude 계정은 로컬 작업 공간에서만 고를 수 있어요. 변경된 내용은 없어요."
@@ -15128,6 +15135,7 @@
   },
   "usageStrip": {
     "usage": "사용량",
+    "refresh": "사용량 새로고침",
     "chooseProviders": "사용량 Provider 선택",
     "providerLimit": "최대 3개까지 선택할 수 있습니다. 추가 Provider는 비활성화됩니다.",
     "window": {

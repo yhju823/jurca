@@ -20,7 +20,7 @@ describe('resolveClaudeAccountBadge', () => {
   it('follows the active account when unpinned', () => {
     expect(
       resolveClaudeAccountBadge({ accounts, pinnedAccountId: null, activeAccountId: 'b' })
-    ).toMatchObject({ accountId: 'b', letter: 'B', pinned: false, email: 'bob@x.com' })
+    ).toMatchObject({ accountId: 'b', letter: 'BO', pinned: false, email: 'bob@x.com' })
   })
 
   it('prefers the pin and tolerates a deleted account', () => {
@@ -36,6 +36,63 @@ describe('resolveClaudeAccountBadge', () => {
     expect(
       resolveClaudeAccountBadge({ accounts, pinnedAccountId: null, activeAccountId: null })
     ).toBeNull()
+  })
+
+  it('uses two letters of the email local part', () => {
+    expect(
+      resolveClaudeAccountBadge({ accounts, pinnedAccountId: null, activeAccountId: 'a' })
+    ).toMatchObject({ letter: 'AL' })
+    expect(
+      resolveClaudeAccountBadge({
+        accounts: [{ id: 'z', email: 'q@x.com' }, ...accounts],
+        pinnedAccountId: null,
+        activeAccountId: 'z'
+      })
+    ).toMatchObject({ letter: 'Q' })
+  })
+
+  it('freezes an unpinned live session to its launch account despite a new default', () => {
+    expect(
+      resolveClaudeAccountBadge({
+        accounts,
+        pinnedAccountId: null,
+        activeAccountId: 'b',
+        launched: { accountId: 'a', pinned: false }
+      })
+    ).toMatchObject({ accountId: 'a', pinned: false, letter: 'AL' })
+  })
+
+  it('keeps a pinned live session on its pin regardless of default', () => {
+    expect(
+      resolveClaudeAccountBadge({
+        accounts,
+        pinnedAccountId: 'a',
+        activeAccountId: 'b',
+        launched: { accountId: 'a', pinned: true }
+      })
+    ).toMatchObject({ accountId: 'a', pinned: true })
+  })
+
+  it('keeps a native chat on the account of its own config dir after the default moves', () => {
+    expect(
+      resolveClaudeAccountBadge({
+        accounts,
+        pinnedAccountId: null,
+        activeAccountId: 'b',
+        launched: { accountId: 'a', pinned: true }
+      })
+    ).toMatchObject({ accountId: 'a', pinned: true, letter: 'AL' })
+  })
+
+  it('tracks the live default when no session is live', () => {
+    expect(
+      resolveClaudeAccountBadge({
+        accounts,
+        pinnedAccountId: null,
+        activeAccountId: 'b',
+        launched: null
+      })
+    ).toMatchObject({ accountId: 'b' })
   })
 
   it('color index is stable', () => {

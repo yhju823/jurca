@@ -1,4 +1,7 @@
+import { realpathSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { GlobalSettings } from '../../shared/global-settings-types'
+import type { ClaudeManagedAccount } from '../../shared/managed-account-types'
 import { getSelectedClaudeAccountIdForTarget } from '../claude-accounts/runtime-selection'
 
 export type ClaudeManagedAccountGateSettings = Pick<
@@ -9,8 +12,10 @@ export type ClaudeManagedAccountGateSettings = Pick<
 >
 
 /**
- * A structured Claude session launches against the ambient Claude config, which the account service
- * keeps in sync with the selected HOST account. A WSL-bound managed account lives inside the distro
+ * A structured Claude session recorded against the ambient Claude config launches under whatever the
+ * account service last synced there for the selected HOST account (sessions created under a managed
+ * account are instead frozen to that account's own dir; see claudeManagedHomeForNewSession). A
+ * WSL-bound managed account lives inside the distro
  * and is never synced there, so such a session would authenticate as whatever the ambient identity
  * happens to be while the UI names the WSL account — the user is told one identity and given
  * another. Refuse the structured path there and let the terminal-backed one, which resolves the
@@ -58,4 +63,59 @@ export function readClaudeManagedAccountGateSettings(
   } catch {
     return null
   }
+}
+
+function samePath(a: string, b: string): boolean {
+  const left = resolve(a)
+  const right = resolve(b)
+  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right
+}
+
+function canonicalPath(path: string): string | null {
+  try {
+    return realpathSync(path)
+  } catch {
+    return null
+  }
+}
+
+/** The host managed account whose own config dir is `home`; null for the ambient dir or any other. */
+export function findClaudeManagedAccountIdByHome(
+  accounts:
+    | readonly Pick<ClaudeManagedAccount, 'id' | 'managedAuthPath' | 'managedAuthRuntime'>[]
+    | undefined,
+  home: string
+): string | null {
+  if (!home.trim()) {
+    return null
+  }
+  const match = (accounts ?? []).find((account) => {
+    if (account.managedAuthRuntime === 'wsl' || !account.managedAuthPath) {
+      return false
+    }
+    // Pinned launches hand out the realpath, so a record may spell the same dir differently.
+    const canonical = canonicalPath(account.managedAuthPath)
+    return (
+      samePath(home, account.managedAuthPath) || (canonical !== null && samePath(home, canonical))
+    )
+  })
+  return match?.id ?? null
+}
+
+/**
+ * The managed dir a NEW host-side structured Claude session is frozen to: the current default
+ * account's own dir, so a later default switch (which rewrites the shared ambient dir) never moves
+ * an existing chat. Null keeps the ambient behaviour: no managed accounts, WSL, or a runtime whose
+ * pinned launch is unsupported (the resolver answers null there).
+ */
+export async function claudeManagedHomeForNewSession(input: {
+  settings: ClaudeManagedAccountGateSettings
+  wslDistro: string | null
+  resolveManagedConfigDir: (accountId: string) => Promise<string | null>
+}): Promise<string | null> {
+  if (input.wslDistro || (input.settings.claudeManagedAccounts ?? []).length === 0) {
+    return null
+  }
+  const accountId = getSelectedClaudeAccountIdForTarget(input.settings, { runtime: 'host' })
+  return accountId ? input.resolveManagedConfigDir(accountId) : null
 }

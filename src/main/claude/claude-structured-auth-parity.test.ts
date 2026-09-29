@@ -11,7 +11,6 @@ import { createClaudeStructuredLaunchResolver } from './claude-structured-launch
 import { ClaudeStructuredSessionAdapter } from './claude-structured-session-adapter'
 import {
   PROVIDER_SESSION_ID,
-  adapterFor,
   fakeClaude,
   identityFor
 } from './claude-structured-session-test-support'
@@ -74,6 +73,7 @@ function realResolverAdapter(
       resolveAuthPolicy: () => ({ stripAuthEnv: false }),
       authSwitchSettleTimeoutMs
     }),
+    authSwitchSettleTimeoutMs,
     openConnection: claude.openConnection,
     readProcessStartTime: async () => 1_700_000_000_000,
     now: () => 1_700_000_000_500,
@@ -176,9 +176,9 @@ describe('claude structured auth parity with the terminal preflight', () => {
     expect(launch.claudeConfigDir).toBe('/home/work/.claude')
   })
 
-  it('refuses an acquire before it tears the previous session down', async () => {
+  it('refuses an acquire whose switch never settles, before it tears the previous session down', async () => {
     const claude = fakeClaude()
-    const adapter = adapterFor(claude)
+    const adapter = realResolverAdapter(claude, 20)
     beginClaudeAuthSwitch()
 
     await expect(
@@ -186,6 +186,44 @@ describe('claude structured auth parity with the terminal preflight', () => {
     ).rejects.toThrow(CLAUDE_AUTH_SWITCH_IN_PROGRESS_MESSAGE)
     // Nothing was spawned, so the refusal must not have opened a connection.
     expect(claude.connections).toHaveLength(0)
+  })
+
+  it('tells the connection which managed account a frozen session runs in', async () => {
+    const claude = fakeClaude()
+    const adapter = new ClaudeStructuredSessionAdapter({
+      resolveLaunch: async () => ({
+        pathToClaudeCodeExecutable: 'claude',
+        options: {},
+        cwd: '/work/repo',
+        claudeConfigDir: '/managed/host-1',
+        claudeAccountId: 'host-1',
+        providerSessionId: PROVIDER_SESSION_ID,
+        resumeLeafUuid: null,
+        resumed: false
+      }),
+      openConnection: claude.openConnection,
+      readProcessStartTime: async () => 1_700_000_000_000,
+      now: () => 1_700_000_000_500,
+      persistHandle: async () => {}
+    })
+
+    await adapter.acquire({ identity: identityFor(), fence: 7, spawnToken: 'spawn-9' })
+
+    expect(claude.connections[0]!.launch).toMatchObject({ authAccountId: 'host-1' })
+    await adapter.closeAll()
+  })
+
+  it('waits a settling switch out at acquire entry instead of refusing', async () => {
+    const claude = fakeClaude()
+    const adapter = realResolverAdapter(claude, 5_000)
+    beginClaudeAuthSwitch()
+    setTimeout(() => endClaudeAuthSwitch(), 20)
+
+    await expect(
+      adapter.acquire({ identity: identityFor(), fence: 7, spawnToken: 'spawn-9' })
+    ).resolves.toMatchObject({ process: { spawnToken: 'spawn-9' } })
+    expect(claude.connections).toHaveLength(1)
+    await adapter.closeAll()
   })
 
   // The teardown between the entry guard and launch resolution closes the live child

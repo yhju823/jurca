@@ -3,6 +3,11 @@ import { translate } from '@/i18n/i18n'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '../../store'
 import { findTabAndWorktree } from '../../store/slices/tab-group-state'
+import {
+  findClaudeLaunchedAccount,
+  type ClaudeLaunchedAccount
+} from '../terminal-pane/claude-launched-account'
+import { useStructuredSessionClaudeAccount } from './use-structured-session-claude-account'
 
 type ManagedAccount = { id: string; email: string }
 
@@ -31,17 +36,23 @@ export type ClaudeAccountBadgeModel = {
   pinned: boolean
 }
 
-/** The account this tab's NEXT Claude launch uses; null when the badge should be hidden. */
+/** A live session's frozen launch account, else what this tab's NEXT launch uses; null hides the badge. */
 export function resolveClaudeAccountBadge(input: {
   accounts: readonly ManagedAccount[] | undefined
   pinnedAccountId: string | null | undefined
   activeAccountId: string | null | undefined
+  launched?: ClaudeLaunchedAccount | null
 }): ClaudeAccountBadgeModel | null {
-  const { accounts, pinnedAccountId, activeAccountId } = input
+  const { accounts, activeAccountId, launched } = input
   if (!accounts || accounts.length < 2) {
     return null
   }
-  const accountId = pinnedAccountId || activeAccountId || null
+  const pinnedAccountId = launched
+    ? launched.pinned
+      ? launched.accountId
+      : null
+    : input.pinnedAccountId
+  const accountId = launched?.accountId || pinnedAccountId || activeAccountId || null
   if (!accountId) {
     return null
   }
@@ -49,7 +60,7 @@ export function resolveClaudeAccountBadge(input: {
   return {
     accountId,
     email,
-    letter: (email?.trim()[0] ?? '?').toUpperCase(),
+    letter: (email?.trim().split('@')[0].slice(0, 2) || '?').toUpperCase(),
     pinned: Boolean(pinnedAccountId)
   }
 }
@@ -63,12 +74,22 @@ export function ClaudeAccountTabBadge({
   const pinnedAccountId = useAppStore(
     (s) => findTabAndWorktree(s.unifiedTabsByWorktree, unifiedTabId)?.tab.claudeAccountId
   )
+  const ptyLaunched = useAppStore((s) =>
+    findClaudeLaunchedAccount(
+      s.ptyIdsByTabId?.[
+        findTabAndWorktree(s.unifiedTabsByWorktree, unifiedTabId)?.tab.entityId ?? ''
+      ]
+    )
+  )
+  // Native chat tabs own no PTY; their frozen account comes from the session record instead.
+  const structuredLaunched = useStructuredSessionClaudeAccount(unifiedTabId)
+  const launched = ptyLaunched ?? structuredLaunched
   const activeAccountId = useAppStore(
     (s) =>
       s.settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
       s.settings?.activeClaudeManagedAccountId
   )
-  const badge = resolveClaudeAccountBadge({ accounts, pinnedAccountId, activeAccountId })
+  const badge = resolveClaudeAccountBadge({ accounts, pinnedAccountId, activeAccountId, launched })
   if (!badge) {
     return null
   }
@@ -89,7 +110,7 @@ export function ClaudeAccountTabBadge({
           data-claude-account-id={badge.accountId}
           data-claude-account-pinned={badge.pinned ? 'true' : 'false'}
           className={cn(
-            'mr-1 inline-flex size-3.5 shrink-0 items-center justify-center rounded-full border text-[9px] font-semibold leading-none',
+            'mr-1 inline-flex h-3.5 min-w-3.5 shrink-0 items-center justify-center rounded-full border px-[3px] text-[8px] font-semibold leading-none',
             unknown
               ? 'border-dashed border-muted-foreground text-muted-foreground'
               : badge.pinned

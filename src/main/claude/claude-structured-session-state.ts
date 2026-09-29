@@ -77,6 +77,8 @@ export type ClaudeStructuredSessionAdapterDeps = {
   now?: () => number
   requestTimeoutMs?: number
   initTimeoutMs?: number
+  /** How long an acquire waits out a running account switch before refusing. */
+  authSwitchSettleTimeoutMs?: number
   dispatchAckTimeoutMs?: number
   persistHandle?: (input: {
     sessionId: string

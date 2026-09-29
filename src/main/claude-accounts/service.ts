@@ -113,6 +113,10 @@ export class ClaudeAccountService {
     return this.runtimeAuth.getRuntimeConfigDir(target)
   }
 
+  resolveManagedConfigDir(accountId: string): Promise<string | null> {
+    return this.runtimeAuth.resolvePinnedConfigDir(accountId)
+  }
+
   private serializeMutation<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(operation, operation)
     this.mutationQueue = next.catch(() => {})

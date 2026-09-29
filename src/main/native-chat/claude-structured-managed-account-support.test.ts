@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getSelectedClaudeAccountIdForTarget } from '../claude-accounts/runtime-selection'
 import {
+  claudeManagedHomeForNewSession,
+  findClaudeManagedAccountIdByHome,
   structuredClaudeMatchesActiveManagedAccount,
   type ClaudeManagedAccountGateSettings
 } from './claude-structured-managed-account-support'
@@ -150,5 +152,61 @@ describe('structuredClaudeMatchesActiveManagedAccount', () => {
 
     expect(getSelectedClaudeAccountIdForTarget(legacy, { runtime: 'host' })).toBe('wsl-1')
     expect(structuredClaudeMatchesActiveManagedAccount(legacy)).toBe(false)
+  })
+})
+
+describe('claudeManagedHomeForNewSession', () => {
+  const TWO_ACCOUNTS = settings({
+    claudeManagedAccounts: [account('wn', 'host'), account('yh', 'host')],
+    activeClaudeManagedAccountIdsByRuntime: { host: 'yh', wsl: {} }
+  })
+  const resolveManagedConfigDir = vi.fn(async (accountId: string) => `/managed/${accountId}`)
+
+  it('freezes a new session to the default account own dir', async () => {
+    await expect(
+      claudeManagedHomeForNewSession({
+        settings: TWO_ACCOUNTS,
+        wslDistro: null,
+        resolveManagedConfigDir
+      })
+    ).resolves.toBe('/managed/yh')
+  })
+
+  it('keeps the ambient dir with no managed accounts, no default, WSL, or an unsupported runtime', async () => {
+    const none = { wslDistro: null, resolveManagedConfigDir }
+    await expect(claudeManagedHomeForNewSession({ ...none, settings: settings({}) })).resolves.toBe(
+      null
+    )
+    await expect(
+      claudeManagedHomeForNewSession({
+        ...none,
+        settings: {
+          ...TWO_ACCOUNTS,
+          activeClaudeManagedAccountIdsByRuntime: { host: null, wsl: {} }
+        }
+      })
+    ).resolves.toBe(null)
+    await expect(
+      claudeManagedHomeForNewSession({ ...none, settings: TWO_ACCOUNTS, wslDistro: 'Ubuntu' })
+    ).resolves.toBe(null)
+    await expect(
+      claudeManagedHomeForNewSession({
+        settings: TWO_ACCOUNTS,
+        wslDistro: null,
+        resolveManagedConfigDir: async () => null
+      })
+    ).resolves.toBe(null)
+  })
+})
+
+describe('findClaudeManagedAccountIdByHome', () => {
+  const accounts = [account('wn', 'host'), account('yh', 'host'), account('wsl-1', 'wsl')]
+
+  it('names the host account that owns a config dir, and nothing for the ambient dir', () => {
+    expect(findClaudeManagedAccountIdByHome(accounts, '/managed/yh')).toBe('yh')
+    expect(findClaudeManagedAccountIdByHome(accounts, '/managed/yh/')).toBe('yh')
+    expect(findClaudeManagedAccountIdByHome(accounts, '/home/work/.claude')).toBeNull()
+    expect(findClaudeManagedAccountIdByHome(accounts, '/managed/wsl-1')).toBeNull()
+    expect(findClaudeManagedAccountIdByHome(undefined, '/managed/yh')).toBeNull()
   })
 })

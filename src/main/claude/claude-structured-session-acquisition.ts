@@ -8,7 +8,7 @@ import type {
   StructuredAgentSessionAcquireInput
 } from '../native-chat/agent-session-wire/structured-agent-session-adapter'
 import { CLAUDE_AUTH_SWITCH_IN_PROGRESS_MESSAGE } from '../claude-accounts/environment'
-import { isClaudeAuthSwitchInProgress } from '../claude-accounts/live-pty-gate'
+import { whenClaudeAuthSwitchSettles } from '../claude-accounts/live-pty-gate'
 import { openClaudeStreamJsonConnection } from './claude-stream-json-connection'
 import { buildClaudePermissionCallbacks } from './claude-structured-inbound-control'
 import { resolveClaudeReplayWaiter } from './claude-structured-dispatch'
@@ -65,9 +65,10 @@ export async function acquireClaudeSession({
   exits: Map<string, ClaudeSessionExit>
   callbacks: ClaudeAcquireCallbacks
 }): Promise<AgentSessionAcquisition> {
-  // A managed-account switch is mid-swap of the pinned credential home; refuse here,
-  // before this acquisition cancels the previous attempt and closes the live session.
-  if (isClaudeAuthSwitchInProgress()) {
+  // A managed-account switch is mid-swap of the pinned credential home. Wait it out here, before
+  // this acquisition cancels the previous attempt and closes the live session, and refuse only if
+  // it never settles — a send or resume right after a card click must not be turned away.
+  if (!(await whenClaudeAuthSwitchSettles(deps.authSwitchSettleTimeoutMs))) {
     throw new AgentSessionPreSpawnError(new Error(CLAUDE_AUTH_SWITCH_IN_PROGRESS_MESSAGE))
   }
   const sessionId = input.identity.sessionId
@@ -195,6 +196,7 @@ export async function acquireClaudeSession({
         pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
         options: launch.options,
         cwd: launch.cwd,
+        ...(launch.claudeAccountId ? { authAccountId: launch.claudeAccountId } : {}),
         env: {
           ...launch.env,
           [CLAUDE_SPAWN_TOKEN_ENV]: input.spawnToken,

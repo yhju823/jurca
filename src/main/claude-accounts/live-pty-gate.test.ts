@@ -9,6 +9,8 @@ import {
   isClaudeAuthSwitchInProgress,
   markClaudePtyExited,
   markClaudePtySpawned,
+  markClaudeStructuredChildExited,
+  markClaudeStructuredChildSpawned,
   onLiveClaudePtysDrained,
   seedLiveClaudePtysFromPersistence
 } from './live-pty-gate'
@@ -29,6 +31,18 @@ describe('Claude live PTY gate', () => {
     beginClaudeAuthSwitch()
 
     expect(isClaudeAuthSwitchInProgress()).toBe(true)
+  })
+
+  it('holds the account a frozen structured chat runs in until the child exits', () => {
+    markClaudeStructuredChildSpawned('child-1', 'account-b')
+
+    expect(isClaudeAccountHeldByPinnedPty('account-b')).toBe(true)
+    expect(hasLiveClaudePtys()).toBe(true)
+
+    markClaudeStructuredChildExited('child-1')
+
+    expect(isClaudeAccountHeldByPinnedPty('account-b')).toBe(false)
+    expect(hasLiveClaudePtys()).toBe(false)
   })
 
   it('tracks the account a pinned PTY holds until it exits', () => {

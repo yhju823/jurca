@@ -31,6 +31,7 @@ import {
   useStructuredAgentSessionOutbox
 } from './use-structured-agent-session-outbox'
 import { useStructuredAgentSessionHold } from './use-structured-agent-session-hold'
+import { useOwnerlessSendRecovery } from './use-structured-agent-session-ownerless-recovery'
 import { useStructuredAgentSessionRead } from './use-structured-agent-session-read'
 import {
   pendingStructuredSessionPrompts,
@@ -51,7 +52,7 @@ export function useStructuredAgentSession(args: {
   const { agent, isVisible, sessionId, target } = args
   // Declared first: the hold is what gives a restored session its provider child back, and the
   // read below is useless for sending until it lands.
-  useStructuredAgentSessionHold({
+  const reacquireSession = useStructuredAgentSessionHold({
     sessionId,
     target,
     surface: 'desktop-chat',
@@ -75,11 +76,13 @@ export function useStructuredAgentSession(args: {
   )
   const activeOptionRecordRef = useRef(optionState.record)
   const optionCatalog = useMemo(() => getAgentSessionOptionCatalog(agent), [agent])
+  const recovery = useOwnerlessSendRecovery(sessionId, reacquireSession)
   const outboxController = useStructuredAgentSessionOutbox({
     sessionId,
     target,
     fence: state.fence,
-    submissions: state.submissions
+    submissions: state.submissions,
+    onSendRefused: recovery.onSendRefused
   })
 
   useEffect(() => {
@@ -269,7 +272,7 @@ export function useStructuredAgentSession(args: {
       }),
     messages,
     status: state.status,
-    error: state.error ?? writeError ?? outboxController.error,
+    error: state.error ?? writeError ?? recovery.error ?? outboxController.error,
     hasOlder: state.hasOlder,
     loadingOlder,
     loadOlder,

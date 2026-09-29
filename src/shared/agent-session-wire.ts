@@ -205,6 +205,8 @@ export type AgentSessionStatusSummary = {
   /** Preview of the newest assistant prose, so a settled row says what the agent said. */
   lastAssistantMessage?: string
   providerSession?: AgentProviderSessionMetadata
+  /** Managed Claude account this session is frozen to; absent for the ambient config dir. */
+  claudeAccountId?: string
   updatedAt: number
 }
 

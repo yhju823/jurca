@@ -22,15 +22,19 @@ function accountLabel(state: AppState, accountId: string | null): string {
   )
 }
 
-async function setDefaultAccount(state: AppState, accountId: string | null): Promise<boolean> {
+/** Null on success, else the reason the switch failed. */
+async function setDefaultAccount(
+  state: AppState,
+  accountId: string | null
+): Promise<string | null> {
   try {
     await selectClaudeProviderAccount(state.settings, { accountId, runtime: 'host' })
     state.recordFeatureInteraction('claude-account-switching')
     await state.fetchSettings()
-    return true
+    return null
   } catch (error) {
     console.error('Failed to switch Claude account from usage card:', error)
-    return false
+    return error instanceof Error && error.message ? error.message : String(error)
   }
 }
 
@@ -64,7 +68,8 @@ export async function handleClaudeAccountCardClick(clickedAccountId: string | nu
     )
     return
   }
-  if (await setDefaultAccount(state, clickedAccountId)) {
+  const failure = await setDefaultAccount(state, clickedAccountId)
+  if (failure === null) {
     toast.success(
       translate(
         'components.headquarters.claudeAccountCard.setDefault',
@@ -77,7 +82,8 @@ export async function handleClaudeAccountCardClick(clickedAccountId: string | nu
   toast.error(
     translate(
       'components.headquarters.claudeAccountCard.setDefaultFailed',
-      'Could not switch the Claude account. Nothing was changed.'
+      'Could not switch the Claude account: {{reason}} Nothing was changed.',
+      { reason: failure }
     )
   )
 }

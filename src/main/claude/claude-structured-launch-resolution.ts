@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import type { EffortLevel, Options as ClaudeAgentSdkOptions } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentSessionJournalIdentity } from '../../shared/agent-session-journal-types'
 import { agentSessionProviderHandleChainHead } from '../../shared/agent-session-provider-handle'
@@ -18,10 +20,12 @@ import {
 } from '../claude-accounts/live-pty-gate'
 import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/structured-agent-session-adapter'
 import {
+  findClaudeManagedAccountIdByHome,
   structuredClaudeMatchesActiveManagedAccount,
   type ClaudeManagedAccountGateSettings
 } from '../native-chat/claude-structured-managed-account-support'
 import { resolveClaudeCommand } from '../codex-cli/command'
+import { defaultClaudeConfigDir } from './claude-config-dir-pin'
 import type { AgentSessionRecordStore } from '../runtime/agent-session-record-store'
 
 export const CLAUDE_DEFAULT_SETTING_SOURCES = ['user', 'project', 'local'] as const
@@ -122,6 +126,8 @@ export type ClaudeStructuredLaunch = {
   cwd: string
   env?: Record<string, string>
   claudeConfigDir: string
+  /** The managed account this session is frozen to; absent for the ambient config dir. */
+  claudeAccountId?: string
   providerSessionId: string
   resumeLeafUuid: string | null
   resumed: boolean
@@ -164,6 +170,16 @@ export async function assertClaudeAuthSwitchSettled(
   }
 }
 
+/**
+ * A frozen session's config dir is the account's managed auth dir, which has no settings.json —
+ * so Orca's SessionStart hook (installed in the user's own settings) never fires and the start
+ * proof never arrives. Load the user's settings explicitly so hooks and preferences still apply.
+ */
+function frozenSessionUserSettingsArg(): { settings?: string } {
+  const userSettings = join(defaultClaudeConfigDir(), 'settings.json')
+  return existsSync(userSettings) ? { settings: userSettings } : {}
+}
+
 export function claudeSessionIdForOrcaSession(sessionId: string): string {
   const bytes = createHash('sha256').update(`orca-claude:${sessionId}`).digest().subarray(0, 16)
   bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
@@ -198,9 +214,17 @@ export function createClaudeStructuredLaunchResolver(
     // Every acquisition, not just the first: the account state can change under a live session, and
     // a reacquire after an unexpected exit would otherwise spawn under whatever it has become.
     // Codex has no gate here — it resolves its account on a different path.
+    const gateSettings = deps.readManagedAccountGate?.() ?? null
+    // A session frozen to its own managed account dir launches under that account whatever the
+    // default has become, so it is admitted even when that account is not the active one.
+    const frozenAccountId = findClaudeManagedAccountIdByHome(
+      gateSettings?.claudeManagedAccounts,
+      record.accountHome.path
+    )
     if (
       deps.readManagedAccountGate &&
-      !structuredClaudeMatchesActiveManagedAccount(deps.readManagedAccountGate())
+      frozenAccountId === null &&
+      !structuredClaudeMatchesActiveManagedAccount(gateSettings)
     ) {
       throw new AgentSessionPreSpawnError(
         'structured Claude is not offered under the active managed Claude account'
@@ -227,8 +251,10 @@ export function createClaudeStructuredLaunchResolver(
     // during the terminal preflight's prepareClaudeAuth — recheck after the awaits.
     await assertClaudeAuthSwitchSettled(deps.authSwitchSettleTimeoutMs)
     // Under a managed account the pinned credential is the only auth this launch may
-    // use, so an explicit override is refused rather than silently beating the pin.
-    if (auth.stripAuthEnv && hasClaudeAuthEnvConflict(overlay)) {
+    // use, so an explicit override is refused rather than silently beating the pin. A frozen
+    // session is under its account even when the default names another (or none).
+    const stripAuthEnv = auth.stripAuthEnv || frozenAccountId !== null
+    if (stripAuthEnv && hasClaudeAuthEnvConflict(overlay)) {
       throw new Error(CLAUDE_AUTH_ENV_CONFLICT_MESSAGE)
     }
     // Why the overlay merges onto the inherited env rather than replacing it: the child
@@ -245,7 +271,7 @@ export function createClaudeStructuredLaunchResolver(
           cloneDefinedEnv(process.env),
           {},
           {
-            stripAuthEnv: auth.stripAuthEnv,
+            stripAuthEnv,
             platform: process.platform
           }
         ),
@@ -258,7 +284,11 @@ export function createClaudeStructuredLaunchResolver(
       options: {
         ...durable,
         ...CLAUDE_STRUCTURED_BASE_OPTIONS,
-        extraArgs: { ...durable.extraArgs, ...CLAUDE_STRUCTURED_BASE_OPTIONS.extraArgs },
+        extraArgs: {
+          ...durable.extraArgs,
+          ...CLAUDE_STRUCTURED_BASE_OPTIONS.extraArgs,
+          ...(frozenAccountId ? frozenSessionUserSettingsArg() : {})
+        },
         ...(head?.handle.provider === 'claude'
           ? {
               resume: providerSessionId,
@@ -269,6 +299,7 @@ export function createClaudeStructuredLaunchResolver(
       cwd: await deps.resolveWorkspacePath(record.location.workspaceId),
       env,
       claudeConfigDir: record.accountHome.path,
+      ...(frozenAccountId ? { claudeAccountId: frozenAccountId } : {}),
       providerSessionId,
       resumeLeafUuid: head?.handle.provider === 'claude' ? head.handle.leafUuid : null,
       resumed: head?.handle.provider === 'claude'

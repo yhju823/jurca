@@ -17533,6 +17533,13 @@
         "underOneMinute": "<1m"
       }
     },
+    "native": {
+      "chat": {
+        "NativeChatStructuredSession": {
+          "restartFailed": "Could not restart this chat: {{reason}}"
+        }
+      }
+    },
     "terminalPane": {
       "TerminalContextMenu": {
         "copySessionId": "Copy Session ID",
@@ -17546,7 +17553,7 @@
         "openedSession": "Opened a new session on {{email}}",
         "setDefault": "New sessions will use {{email}}",
         "alreadyCurrent": "Already using {{email}}.",
-        "setDefaultFailed": "Could not switch the Claude account. Nothing was changed.",
+        "setDefaultFailed": "Could not switch the Claude account: {{reason}} Nothing was changed.",
         "accountMissing": "That Claude account no longer exists. Nothing was changed.",
         "unsupportedRuntime": "Per-session Claude accounts are not supported on macOS or WSL yet. Nothing was changed.",
         "unsupportedWorkspace": "Claude accounts can only be chosen for local workspaces. Nothing was changed."
@@ -17792,6 +17799,7 @@
   },
   "usageStrip": {
     "usage": "Usage",
+    "refresh": "Refresh usage",
     "chooseProviders": "Choose providers",
     "providerLimit": "Select up to 3 providers. Extra choices are disabled.",
     "window": {

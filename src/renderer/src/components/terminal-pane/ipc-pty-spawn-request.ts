@@ -1,4 +1,5 @@
 import { isClaudeLaunchIntent, resolveClaudeAccountPinForSpawn } from './claude-account-pin-spawn'
+import { recordClaudeLaunchedAccount } from './claude-launched-account'
 import type { IpcPtyTransportOptions, PtyConnectResult, PtyTransport } from './pty-transport-types'
 
 type PtyConnectOptions = Parameters<PtyTransport['connect']>[0]
@@ -45,7 +46,13 @@ export async function spawnIpcPty(
       : undefined
   const shouldSendLocalCwdFallback =
     cwdFallback === 'worktree' && !connectionId && !admittedSessionId
-  return window.api.pty.spawn({
+  // Why: main falls back to the active account when there is no pin; capture it at launch time.
+  const launchedAccountId =
+    claudeAccountId ??
+    (!connectionId && isClaudeLaunchIntent({ launchAgent: spawnLaunchAgent, command: spawnCommand })
+      ? await readActiveClaudeAccountId()
+      : undefined)
+  const result = (await window.api.pty.spawn({
     cols: connectOptions.cols ?? 80,
     rows: connectOptions.rows ?? 24,
     cwd,
@@ -86,5 +93,23 @@ export async function spawnIpcPty(
     ...(claudeAccountId ? { claudeAccountId } : {}),
     ...(terminalColorQueryReplies ? { terminalColorQueryReplies } : {}),
     ...(telemetry ? { telemetry } : {})
-  }) as Promise<IpcPtySpawnResponse>
+  })) as IpcPtySpawnResponse
+  // Why: a reattach/cold restore did not launch under the account we can see now.
+  if (launchedAccountId && !result.isReattach && !result.coldRestore) {
+    recordClaudeLaunchedAccount(result.id, {
+      accountId: launchedAccountId,
+      pinned: Boolean(claudeAccountId)
+    })
+  }
+  return result
+}
+
+async function readActiveClaudeAccountId(): Promise<string | undefined> {
+  // Why: lazy — a static store import here closes a cycle through the terminal slice's pty transport.
+  const settings = (await import('@/store')).useAppStore.getState().settings
+  return (
+    settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
+    settings?.activeClaudeManagedAccountId ??
+    undefined
+  )
 }

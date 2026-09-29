@@ -63,11 +63,13 @@ function indexed(session: { journal: Awaited<ReturnType<typeof openJournal>> }) 
 function feedFor(
   sessions: Map<string, { journal: Awaited<ReturnType<typeof openJournal>> }>,
   record: Partial<AgentSessionRecord> | null = null,
-  onStatusChanged?: StructuredAgentSessionStatusFeedDeps['onStatusChanged']
+  onStatusChanged?: StructuredAgentSessionStatusFeedDeps['onStatusChanged'],
+  resolveClaudeAccountId?: StructuredAgentSessionStatusFeedDeps['resolveClaudeAccountId']
 ) {
   let now = 1_000
   const feed = new StructuredAgentSessionStatusFeed({
     ...(onStatusChanged ? { onStatusChanged } : {}),
+    ...(resolveClaudeAccountId ? { resolveClaudeAccountId } : {}),
     sessions: {
       get: (sessionId: string) => {
         const session = sessions.get(sessionId)
@@ -504,6 +506,39 @@ describe('StructuredAgentSessionStatusFeed', () => {
       deferred.close()
     }
   )
+
+  it('carries the managed Claude account a session is frozen to, and none for the ambient dir', async () => {
+    const journal = await openJournal()
+    const frozen = feedFor(
+      new Map([[SESSION, { journal }]]),
+      {
+        provider: 'claude',
+        providerHandleChain: [],
+        accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/managed/yh' }
+      },
+      undefined,
+      (record) => (record.accountHome.path === '/managed/yh' ? 'yh' : null)
+    )
+    const ambient = feedFor(
+      new Map([[SESSION, { journal }]]),
+      {
+        provider: 'claude',
+        providerHandleChain: [],
+        accountHome: { variable: 'CLAUDE_CONFIG_DIR', path: '/home/.claude' }
+      },
+      undefined,
+      (record) => (record.accountHome.path === '/managed/yh' ? 'yh' : null)
+    )
+
+    expect(frozen.events[0]).toMatchObject({
+      type: 'snapshot',
+      sessions: [expect.objectContaining({ claudeAccountId: 'yh' })]
+    })
+    expect(ambient.events[0]).toMatchObject({
+      type: 'snapshot',
+      sessions: [expect.not.objectContaining({ claudeAccountId: expect.anything() })]
+    })
+  })
 
   it('keeps publishing to subscribers when the host observer throws', async () => {
     const journal = await openJournal()

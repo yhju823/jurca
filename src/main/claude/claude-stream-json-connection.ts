@@ -41,6 +41,8 @@ export type ClaudeStreamJsonLaunch = {
   options: ClaudeStructuredSdkOptions
   cwd: string
   env?: Record<string, string>
+  /** The managed account whose own config dir this child runs in, so its refresh token stays theirs. */
+  authAccountId?: string
 }
 
 export type ClaudeStreamJsonConnectionHandlers = {
@@ -232,7 +234,7 @@ export async function openClaudeStreamJsonConnection(
   // 'close' are attached makes that unreachable — any later throw still leaves a
   // listener that releases. Nothing between spawn and here can yield, so the child
   // cannot end before the gate is entered.
-  markClaudeStructuredChildSpawned(authGateKey)
+  markClaudeStructuredChildSpawned(authGateKey, launch.authAccountId)
 
   const send = (message: Record<string, unknown>): Promise<void> => {
     if (closing || exited || terminalError || child.stdin.destroyed || !child.stdin.writable) {

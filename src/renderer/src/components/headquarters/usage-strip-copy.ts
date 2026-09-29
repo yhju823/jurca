@@ -2,6 +2,7 @@ import { translate } from '@/i18n/i18n'
 
 export const usageStripCopy = {
   usage: () => translate('usageStrip.usage', 'Usage'),
+  refresh: () => translate('usageStrip.refresh', 'Refresh usage'),
   chooseProviders: () => translate('usageStrip.chooseProviders', 'Choose providers'),
   providerLimit: () =>
     translate('usageStrip.providerLimit', 'Select up to 3 providers. Extra choices are disabled.'),
