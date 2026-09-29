@@ -93,8 +93,12 @@ vi.mock('@/lib/use-tab-agent', () => ({
 }))
 
 vi.mock('../../store', () => ({
-  useAppStore: (selector: (state: { unreadTerminalTabs: Record<string, boolean> }) => unknown) =>
-    selector({ unreadTerminalTabs: {} })
+  useAppStore: (
+    selector: (state: {
+      unreadTerminalTabs: Record<string, boolean>
+      unifiedTabsByWorktree: Record<string, never>
+    }) => unknown
+  ) => selector({ unreadTerminalTabs: {}, unifiedTabsByWorktree: {} })
 }))
 
 vi.mock('@/store', () => ({
@@ -103,8 +107,15 @@ vi.mock('@/store', () => ({
       openMarkdownPreview: () => void
       settings: null
       unreadTerminalTabs: Record<string, boolean>
+      unifiedTabsByWorktree: Record<string, never>
     }) => unknown
-  ) => selector({ openMarkdownPreview: vi.fn(), settings: null, unreadTerminalTabs: {} })
+  ) =>
+    selector({
+      openMarkdownPreview: vi.fn(),
+      settings: null,
+      unreadTerminalTabs: {},
+      unifiedTabsByWorktree: {}
+    })
 }))
 
 vi.mock('@/store/selectors', () => ({

@@ -24,6 +24,7 @@ import { TAB_CONTAINER_WIDTH_CLASSES, TAB_LABEL_WIDTH_CLASSES } from './tab-widt
 import { useOptionalShortcutLabel } from '@/hooks/useShortcutLabel'
 import { useTabStripPointerActivation } from './tab-strip-pointer-activation'
 import { TerminalTabLeadingIcon } from './TerminalTabLeadingIcon'
+import { ClaudeAccountTabBadge } from './ClaudeAccountTabBadge'
 import {
   isTerminalTabActivityLive,
   resolveTerminalTabActivityStatus,
@@ -236,6 +237,7 @@ export default function SortableTab({
         showUnreadActivity={showUnreadActivity}
         isActive={isActive}
       />
+      {tabAgent === 'claude' && <ClaudeAccountTabBadge unifiedTabId={unifiedTabId} />}
       {isPinned && !isEditing && (
         <Pin className="mr-1 size-3 shrink-0 text-muted-foreground" aria-hidden />
       )}

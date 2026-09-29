@@ -216,12 +216,12 @@
     "selectAll": "Select All"
   },
   "tray": {
-    "openOrca": "Open Orca",
+    "openOrca": "Open Jurca",
     "quit": "Quit",
     "minimizeNotice": {
-      "body": "Orca is still running in the system tray"
+      "body": "Jurca is still running in the system tray"
     },
-    "activityWaiting": "Orca - activity waiting",
+    "activityWaiting": "Jurca - activity waiting",
     "activityWaitingSuffix": "activity waiting"
   },
   "worktreeJumpPalette": {
@@ -1490,7 +1490,7 @@
         "76a95f7f47": "Create",
         "f05d237049": "Add a project first",
         "f9eaa9e12d": "Add project",
-        "6ca6ff404e": "ORCA",
+        "6ca6ff404e": "JURCA",
         "520304a067": "Orca logo",
         "ce44fad849": "Missing dependencies",
         "c1cf168479": "Hide",
@@ -17232,6 +17232,19 @@
           "switchToChatView": "Switch to chat view",
           "closeTabsToLeft": "Close Tabs To The Left"
         },
+        "ClaudeAccountPinMenuSection": {
+          "claudeAccount": "Claude account",
+          "followActiveAccount": "Follow active account (default)",
+          "appliesToNextLaunch": "Applies to the next Claude launch in this tab. Running sessions are not restarted.",
+          "unsupportedOnMac": "Not supported on macOS yet — the active account is used.",
+          "toastAccountMissing": "The pinned Claude account was removed. This tab now follows the active account.",
+          "toastUnsupportedRuntime": "Per-tab Claude accounts are not supported on macOS or WSL yet. Using the active account."
+        },
+        "ClaudeAccountTabBadge": {
+          "unknownAccount": "Unknown account",
+          "pinned": "Pinned to this tab",
+          "followsDefault": "Following default"
+        },
         "BrowserTab": {
           "closeOthers": "Close Others",
           "closeTabsToLeft": "Close Tabs To The Left"
@@ -17526,6 +17539,18 @@
         "copySessionIdSuccess": "Session ID copied",
         "copySessionIdError": "Unable to copy session ID"
       }
+    },
+    "headquarters": {
+      "claudeAccountCard": {
+        "select": "Use Claude account {{email}}",
+        "openedSession": "Opened a new session on {{email}}",
+        "setDefault": "New sessions will use {{email}}",
+        "alreadyCurrent": "Already using {{email}}.",
+        "setDefaultFailed": "Could not switch the Claude account. Nothing was changed.",
+        "accountMissing": "That Claude account no longer exists. Nothing was changed.",
+        "unsupportedRuntime": "Per-session Claude accounts are not supported on macOS or WSL yet. Nothing was changed.",
+        "unsupportedWorkspace": "Claude accounts can only be chosen for local workspaces. Nothing was changed."
+      }
     }
   },
   "dashboardPopout": {
@@ -17687,7 +17712,10 @@
       "openActivity": "View activity",
       "closeActivity": "Turn off activity view",
       "projects": "Projects",
-      "workspaces": "Workspaces"
+      "workspaces": "Workspaces",
+      "pendingApprovals": "Pending approvals: {{value0}}",
+      "pendingWorkspaces": "Workspaces awaiting you",
+      "viewAllActivity": "View all activity"
     }
   },
   "runtimeRpc": {
@@ -17762,71 +17790,32 @@
     "stalledMessage": "The app window stopped responding while reloading after a crash.",
     "crashLoopMessage": "The app window crashed repeatedly and stopped reloading automatically."
   },
-  "company": {
-    "office": {
-      "app": "AI Development HQ",
-      "project": "Branch Office · Project",
-      "workspace": "Workspace · Workspace",
-      "session": "Meeting Room · Session",
-      "coordinator": "Team Lead · Coordinator",
-      "worker": "Team Member · Worker",
-      "participantLead": "Team Lead",
-      "participantMember": "Team Member",
-      "participants": "Team Lead {{value0}} · Team Member {{value1}}",
-      "self": "Me",
-      "agent": "Team Lead · {{value0}}",
-      "explorer": "Work Materials",
-      "changes": "Changed Files",
-      "summary": "Work Summary",
-      "gitStatus": "Git Status",
-      "usage": "HQ usage",
-      "chooseProviders": "Choose providers",
-      "providerLimit": "Select up to 3 providers. Extra choices are disabled.",
-      "pendingApprovals": "Pending approvals: {{value0}}",
-      "pendingRooms": "Pending meeting rooms",
-      "viewAllActivity": "View all activity",
-      "window": { "5h": "5 hours", "wk": "Weekly", "mo": "Monthly" },
-      "noUsage": "Usage information unavailable",
-      "noData": "No information",
-      "unmeasurable": "Not measurable",
-      "used": "used",
-      "reset": "Resets",
-      "createMeetingRoom": "Create meeting room",
-      "createWorkspace": "Create team space",
-      "registerBranchOffice": "Register branch office",
-      "moveUpWorkspace": "Move up meeting room",
-      "moveDownWorkspace": "Move down meeting room",
-      "noRooms": "No workspaces found",
-      "resetCountdown": "{{value0}} until reset",
-      "resetNow": "Resets now",
-      "resetUnit": { "d": "{{value0}}d", "h": "{{value0}}h", "m": "{{value0}}m" },
-      "rooms": "{{value0}} rooms",
-      "roomsWithActive": "{{value0}} rooms · {{value1}} working",
-      "workerCount": "{{value0}} team members",
-      "agentState": {
-        "workingShort": "Working",
-        "waitingShort": "Waiting",
-        "blockedShort": "Awaiting review",
-        "permissionShort": "Needs attention",
-        "idleShort": "Idle",
-        "unverifiableShort": "No recent update",
-        "doneShort": "Done",
-        "interruptedShort": "Interrupted",
-        "failedShort": "Failed",
-        "working": "Working",
-        "monitoring": "Monitoring background tasks",
-        "waiting": "Waiting for instruction",
-        "review": "Awaiting review",
-        "idle": "Idle",
-        "unverifiable": "No recent update",
-        "blocked": "Blocked",
-        "permission": "Needs attention",
-        "question": "Question",
-        "done": "Done",
-        "error": "Error",
-        "interrupted": "Interrupted",
-        "failed": "Failed"
-      }
+  "usageStrip": {
+    "usage": "Usage",
+    "chooseProviders": "Choose providers",
+    "providerLimit": "Select up to 3 providers. Extra choices are disabled.",
+    "window": {
+      "5h": "5 hours",
+      "wk": "Weekly",
+      "mo": "Monthly"
+    },
+    "noUsage": "Usage information unavailable",
+    "noData": "No information",
+    "unmeasurable": "Not measurable",
+    "accountActive": "In use",
+    "accountFetching": "Checking usage...",
+    "accountNoUsage": "Usage unavailable",
+    "resetCountdown": "{{value0}} until reset",
+    "resetNow": "Resets now",
+    "resetUnit": {
+      "d": "{{value0}}d",
+      "h": "{{value0}}h",
+      "m": "{{value0}}m"
+    }
+  },
+  "nativeChat": {
+    "sender": {
+      "you": "You"
     }
   }
 }

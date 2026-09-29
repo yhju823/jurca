@@ -1,12 +1,21 @@
 import type { Store } from '../persistence'
 import {
   getSelectedClaudeAccountIdForTarget,
+  normalizeClaudeAccountSelectionTarget,
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
 import { ClaudeRuntimeAuthSync } from './runtime-auth/runtime-auth-sync'
-import type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
+import type {
+  ClaudeLaunchOptions,
+  ClaudePinnedLaunchFallback,
+  ClaudeRuntimeAuthPreparation
+} from './runtime-auth/runtime-auth-types'
 
-export type { ClaudeRuntimeAuthPreparation } from './runtime-auth/runtime-auth-types'
+export type {
+  ClaudeLaunchOptions,
+  ClaudePinnedLaunchFallback,
+  ClaudeRuntimeAuthPreparation
+} from './runtime-auth/runtime-auth-types'
 
 export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
   constructor(store: Store) {
@@ -16,11 +25,60 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
   }
 
   async prepareForClaudeLaunch(
-    target?: ClaudeAccountSelectionTarget
+    target?: ClaudeAccountSelectionTarget,
+    options: ClaudeLaunchOptions = {}
   ): Promise<ClaudeRuntimeAuthPreparation> {
     const effectiveTarget = target ?? this.getDefaultAccountSelectionTarget()
+    const pinned = options.pinnedAccountId
+      ? await this.preparePinnedLaunch(effectiveTarget, options.pinnedAccountId)
+      : null
+    if (pinned && 'configDir' in pinned) {
+      return pinned
+    }
     await this.syncForCurrentSelection(effectiveTarget)
-    return this.getPreparation(effectiveTarget)
+    const preparation = this.getPreparation(effectiveTarget)
+    return pinned ? { ...preparation, pinnedFallback: pinned.fallback } : preparation
+  }
+
+  // Why: a pinned launch reads the account's own managed dir directly, so it must not touch the
+  // shared runtime dir, lastSyncedAccountId, or the active selection that syncForCurrentSelection owns.
+  private async preparePinnedLaunch(
+    target: ClaudeAccountSelectionTarget,
+    accountId: string
+  ): Promise<ClaudeRuntimeAuthPreparation | { fallback: ClaudePinnedLaunchFallback }> {
+    const runtime = normalizeClaudeAccountSelectionTarget(
+      this.resolveWslDefaultTarget(target)
+    ).runtime
+    // ponytail: v1 is file-based credentials only; macOS keychain scoping and WSL need their own path.
+    if (process.platform === 'darwin' || runtime === 'wsl') {
+      return { fallback: 'unsupported-runtime' }
+    }
+    const account = this.getActiveAccount(this.store.getSettings().claudeManagedAccounts, accountId)
+    if (!account) {
+      return { fallback: 'account-missing' }
+    }
+    if (account.managedAuthRuntime === 'wsl') {
+      return { fallback: 'unsupported-runtime' }
+    }
+    const managedAuthPath = await this.getOwnedManagedAuthPath(account)
+    const credentialsJson = managedAuthPath ? await this.readManagedCredentials(account) : null
+    if (
+      !managedAuthPath ||
+      !credentialsJson ||
+      !this.isValidCredentialsJsonObject(credentialsJson)
+    ) {
+      return { fallback: 'auth-unavailable' }
+    }
+    return {
+      configDir: managedAuthPath,
+      runtime: 'host',
+      wslDistro: null,
+      wslLinuxConfigDir: null,
+      envPatch: { CLAUDE_CONFIG_DIR: managedAuthPath },
+      stripAuthEnv: true,
+      provenance: `managed:${account.id}:pinned`,
+      pinnedAccountId: account.id
+    }
   }
 
   async prepareForRateLimitFetch(

@@ -1,5 +1,10 @@
 # Jurca — Company Office UI Plan
 
+> **Superseded:** the rank/office wording described below (Team Lead / Team Member, headquarters,
+> branch office, meeting room, etc.) was removed; the UI is back to plain Orca-style projects / workspaces /
+> sessions wording. Only the color theme (`main.css` tokens), Jurca branding, and the top usage strip with
+> per-account Claude cards were kept. The sections below are historical.
+
 Fork of `stablyai/orca`. Display-layer only reskin: Orca's internal types, stores, IPC,
 and orchestration data keep their existing names. Only what the user *reads* changes.
 

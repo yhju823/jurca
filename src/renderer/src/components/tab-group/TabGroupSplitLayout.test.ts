@@ -116,7 +116,7 @@ describe('TabGroupSplitLayout', () => {
         isVisible: false,
         isFocused: false,
         hasSplitGroups: false,
-        reserveClosedExplorerToggleSpace: true,
+        reserveClosedExplorerToggleSpace: false,
         reserveCollapsedSidebarHeaderSpace: true
       })
     )
@@ -130,7 +130,7 @@ describe('TabGroupSplitLayout', () => {
         isVisible: true,
         isFocused: true,
         hasSplitGroups: false,
-        reserveClosedExplorerToggleSpace: true,
+        reserveClosedExplorerToggleSpace: false,
         reserveCollapsedSidebarHeaderSpace: true
       })
     )
@@ -147,7 +147,7 @@ describe('TabGroupSplitLayout', () => {
     expect(asElement(getLayoutWrapper(element)).props.ref).toBe(setDragRootNodeMock)
   })
 
-  it('only reserves top-right header space for the floating explorer toggle', () => {
+  it('never reserves top-right header space (the toggle floats above the usage strip)', () => {
     const element = TabGroupSplitLayout({
       layout: {
         type: 'split',
@@ -182,7 +182,7 @@ describe('TabGroupSplitLayout', () => {
     )
     expect(rightPanelProps).toEqual(
       expect.objectContaining({
-        reserveClosedExplorerToggleSpace: true,
+        reserveClosedExplorerToggleSpace: false,
         reserveCollapsedSidebarHeaderSpace: false
       })
     )

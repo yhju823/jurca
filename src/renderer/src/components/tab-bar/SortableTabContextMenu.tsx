@@ -21,6 +21,7 @@ import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import { useAppStore } from '../../store'
 import { formatShortcutLabel, useOptionalShortcutLabel } from '@/hooks/useShortcutLabel'
 import { translate } from '@/i18n/i18n'
+import { ClaudeAccountPinMenuSection } from './ClaudeAccountPinMenuSection'
 import { TerminalTabSplitMenuSection } from './TerminalTabSplitMenuSection'
 import { TAB_CONTEXT_MENU_CONTENT_CLASS } from './tab-context-menu-sizing'
 
@@ -192,6 +193,9 @@ export function SortableTabContextMenu({
                   )}
             </DropdownMenuItem>
           </>
+        ) : null}
+        {tab.launchAgent === 'claude' ? (
+          <ClaudeAccountPinMenuSection unifiedTabId={unifiedTabId} />
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onTogglePin}>

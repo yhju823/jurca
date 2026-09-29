@@ -73,12 +73,12 @@
     "selectAll": "すべて選択"
   },
   "tray": {
-    "openOrca": "Orca を開く",
+    "openOrca": "Jurca を開く",
     "quit": "終了",
     "minimizeNotice": {
-      "body": "Orca はシステムトレイで実行中です"
+      "body": "Jurca はシステムトレイで実行中です"
     },
-    "activityWaiting": "Orca - アクティビティ待機中",
+    "activityWaiting": "Jurca - アクティビティ待機中",
     "activityWaitingSuffix": "件のアクティビティが待機中"
   },
   "worktreeJumpPalette": {
@@ -1159,7 +1159,7 @@
         "76a95f7f47": "作成",
         "f05d237049": "まずプロジェクトを追加",
         "f9eaa9e12d": "プロジェクトを追加",
-        "6ca6ff404e": "ORCA",
+        "6ca6ff404e": "JURCA",
         "520304a067": "Orca のロゴ",
         "ce44fad849": "依存関係が欠落している",
         "c1cf168479": "非表示",
@@ -14746,6 +14746,14 @@
           "switchToTerminalView": "ターミナルビューに切り替える",
           "switchToChatView": "チャットビューに切り替える",
           "closeTabsToLeft": "左側のタブを閉じる"
+        },
+        "ClaudeAccountPinMenuSection": {
+          "claudeAccount": "Claude アカウント",
+          "followActiveAccount": "アクティブなアカウントに従う（デフォルト）",
+          "appliesToNextLaunch": "このタブで次に Claude を起動するときから適用されます。実行中のセッションは再起動されません。",
+          "unsupportedOnMac": "macOS ではまだ対応していないため、アクティブなアカウントが使用されます。",
+          "toastAccountMissing": "固定された Claude アカウントが削除されたため、このタブはアクティブなアカウントに従います。",
+          "toastUnsupportedRuntime": "タブごとの Claude アカウントは macOS と WSL ではまだ対応していないため、アクティブなアカウントを使用します。"
         },
         "BrowserTab": {
           "closeOthers": "その他を閉じる",

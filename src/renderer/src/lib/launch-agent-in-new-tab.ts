@@ -40,6 +40,7 @@ import {
 } from '@/lib/agent-launch-routing'
 import { readLocalRuntimeCapabilitiesOrUnknown } from '@/runtime/local-runtime-capabilities'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
+import { pinNewTabClaudeAccount } from '@/lib/claude-account-new-tab-pin'
 
 export type LaunchAgentInNewTabArgs = {
   agent: TuiAgent
@@ -61,6 +62,8 @@ export type LaunchAgentInNewTabArgs = {
   launchPlatform?: NodeJS.Platform
   /** Called after the prompt is actually delivered to the agent input path. */
   onPromptDelivered?: () => void
+  /** Managed Claude account to pin the new tab to before it spawns; forces the terminal tab route. */
+  claudeAccountId?: string
 }
 
 export type LaunchAgentInNewTabResult = {
@@ -262,6 +265,7 @@ function launchAgentInNewTabInternal(
     ...initialViewModeProps
   })
   seedNativeChatAppliedSessionOptions(tab.id, agent, startupPlan.sessionOptions)
+  pinNewTabClaudeAccount(worktreeId, tab.id, args.claudeAccountId)
   if (initialCwd?.trim()) {
     // Why: queue before mount so local, WSL, and SSH continuations preserve their subdirectory.
     store.queueTabInitialCwd(tab.id, initialCwd)
@@ -343,5 +347,6 @@ function launchAgentInNewTabInternal(
 }
 
 export function launchAgentInNewTab(args: LaunchAgentInNewTabArgs): LaunchAgentInNewTabResult {
-  return launchAgentInNewTabInternal(args)
+  // Why: the structured route has no tab to pin before spawn, so a pinned launch stays a terminal tab.
+  return launchAgentInNewTabInternal(args, Boolean(args.claudeAccountId))
 }

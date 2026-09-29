@@ -26,6 +26,28 @@
   <img src="docs/assets/readme-hero.jpg" alt="Orca desktop app running agents in parallel worktrees, with the Orca mobile companion app in the corner" width="960" />
 </p>
 
+---
+
+## Jurca — 사내 커스터마이징 (Private Fork)
+
+이 저장소는 [stablyai/orca](https://github.com/stablyai/orca)를 사내용으로 리브랜딩·커스터마이징한 비공개 포크입니다. 아래 두 항목은 이 포크에만 해당하며, 원본 Orca 문서와는 무관합니다.
+
+### 설치 파일 바로 받기
+
+- **[최신 Windows 설치 파일 다운로드 (.exe)](https://github.com/yhju823/jurca/releases/latest/download/Jurca-windows-setup.exe)**
+- 기존에 Orca(오르카)가 설치돼 있어도 상관없습니다 — Jurca는 앱 이름·설치 경로·CLI(`jurca`)·데몬 폴더가 전부 분리돼 있어 같이 설치해 동시에 실행할 수 있습니다.
+- 전체 릴리스 목록: [Releases](https://github.com/yhju823/jurca/releases)
+
+### 이번 커스터마이징에서 바뀐 것
+
+- **브랜드**: 앱 이름·창 제목·트레이(작업표시줄) 툴팁·CLI 실행기(`jurca.exe`/`jurca.cmd`)를 Orca → Jurca로 전환. 기존 Orca 설치본과 완전히 분리된 설치 경로/데이터 폴더 사용.
+- **상단 사용량 스트립**: Claude 계정을 여러 개 등록하면 계정별로 사용량 카드가 따로 뜸. 카드를 누르면 그 계정을 기본값으로 전환(보고 있는 세션이 Claude면 새 세션으로 전환). 사용량 게이지가 안 채워지던 버그, 계정 전환 중 카드가 통째로 사라지던 버그 수정.
+- **탭별 Claude 계정 고정**: 터미널 탭 우클릭 메뉴에서 그 탭이 쓸 Claude 계정을 개별 지정 가능(다음 실행부터 적용, 실행 중인 세션은 유지). 탭 아이콘 옆에 계정별 색이 다른 작은 배지로 어떤 탭이 어느 계정인지 한눈에 구분(계정 2개 이상일 때만 표시).
+- **회사 컨셉 UI 정리**: 한때 넣었던 "팀장/팀원/본부/회의실" 같은 회사 비유 표현과 직급 구분은 전부 제거하고 원래의 평이한 표현(프로젝트/워크스페이스/세션)으로 되돌림. 색 테마만 유지.
+- **오른쪽 사이드바 재오픈 버튼**: 사이드바를 닫았을 때 재오픈 버튼이 다른 화면 요소와 겹쳐 보이던 버그 수정 — 이제 항상 최상단 헤더(창 컨트롤 옆)에 고정.
+
+---
+
 ## Features
 
 <table>

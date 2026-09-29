@@ -155,7 +155,7 @@ describe('SidebarHeader', () => {
     await openCreateMenu()
 
     await act(async () => {
-      createMenuItem('Create meeting room').click()
+      createMenuItem('New workspace').click()
     })
 
     expect(mocks.openWorkspaceCreationComposerWithTourHandoff).toHaveBeenCalledTimes(1)
@@ -169,7 +169,7 @@ describe('SidebarHeader', () => {
 
     await openCreateMenu()
     await act(async () => {
-      createMenuItem('Create meeting room').click()
+      createMenuItem('New workspace').click()
     })
 
     expect(createButton().disabled).toBe(false)
@@ -183,11 +183,11 @@ describe('SidebarHeader', () => {
 
     await openCreateMenu()
 
-    expect(createMenuItem('Create meeting room')).toBeTruthy()
-    expect(createMenuItem('Register branch office')).toBeTruthy()
+    expect(createMenuItem('New workspace')).toBeTruthy()
+    expect(createMenuItem('Add project')).toBeTruthy()
 
     await act(async () => {
-      createMenuItem('Register branch office').click()
+      createMenuItem('Add project').click()
     })
 
     expect(mockState.openModal).toHaveBeenCalledWith('add-repo')
@@ -263,7 +263,7 @@ describe('SidebarHeader', () => {
     })
 
     expect(container.querySelector('[data-sidebar-section-title="projects"]')?.textContent).toBe(
-      'AI Development HQ'
+      'Projects'
     )
 
     mockState.groupBy = 'workspace-status'
@@ -271,7 +271,7 @@ describe('SidebarHeader', () => {
       root.render(<SidebarHeader onWorkspaceBoardMenuOpenChange={vi.fn()} />)
     })
     expect(container.querySelector('[data-sidebar-section-title="workspaces"]')?.textContent).toBe(
-      'AI Development HQ'
+      'Workspaces'
     )
   })
 
@@ -295,7 +295,7 @@ describe('SidebarHeader', () => {
     const headerRow = container.querySelector('.mt-2')
     const headerClasses = new Set(headerRow?.className.split(/\s+/) ?? [])
     expect(headerClasses.has('flex-wrap')).toBe(false)
-    expect(headerClasses.has('min-h-8')).toBe(true)
+    expect(headerClasses.has('h-8')).toBe(true)
     expect(container.querySelector('[aria-label="View activity"]')).toBeTruthy()
     expect(container.querySelector('[aria-label="Add Project"]')).toBeNull()
     expect(container.querySelector('[aria-label="Create"]')).toBeTruthy()
@@ -315,7 +315,7 @@ describe('SidebarHeader', () => {
 
     await openCreateMenu()
     await act(async () => {
-      createMenuItem('Create meeting room').click()
+      createMenuItem('New workspace').click()
     })
     expect(mocks.openWorkspaceCreationComposerWithTourHandoff).toHaveBeenCalledTimes(1)
   })

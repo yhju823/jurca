@@ -73,12 +73,12 @@
     "selectAll": "모두 선택"
   },
   "tray": {
-    "openOrca": "Orca 열기",
+    "openOrca": "Jurca 열기",
     "quit": "종료",
     "minimizeNotice": {
-      "body": "Orca가 시스템 트레이에서 계속 실행 중입니다"
+      "body": "Jurca가 시스템 트레이에서 계속 실행 중입니다"
     },
-    "activityWaiting": "Orca - 활동 대기 중",
+    "activityWaiting": "Jurca - 활동 대기 중",
     "activityWaitingSuffix": "activity waiting"
   },
   "worktreeJumpPalette": {
@@ -1164,7 +1164,7 @@
         "76a95f7f47": "생성",
         "f05d237049": "먼저 프로젝트를 추가하세요.",
         "f9eaa9e12d": "프로젝트 추가",
-        "6ca6ff404e": "Orca",
+        "6ca6ff404e": "Jurca",
         "520304a067": "Orca 로고",
         "ce44fad849": "종속성 누락",
         "c1cf168479": "숨기기",
@@ -14825,6 +14825,19 @@
           "switchToChatView": "채팅 보기로 전환",
           "closeTabsToLeft": "왼쪽으로 탭 닫기"
         },
+        "ClaudeAccountPinMenuSection": {
+          "claudeAccount": "Claude 계정",
+          "followActiveAccount": "활성 계정 따라가기 (기본값)",
+          "appliesToNextLaunch": "이 탭에서 다음에 Claude를 실행할 때부터 적용됩니다. 실행 중인 세션은 다시 시작되지 않습니다.",
+          "unsupportedOnMac": "macOS에서는 아직 지원되지 않아 활성 계정이 사용됩니다.",
+          "toastAccountMissing": "고정된 Claude 계정이 삭제되어 이 탭은 이제 활성 계정을 따릅니다.",
+          "toastUnsupportedRuntime": "탭별 Claude 계정은 아직 macOS와 WSL에서 지원되지 않아 활성 계정을 사용합니다."
+        },
+        "ClaudeAccountTabBadge": {
+          "unknownAccount": "알 수 없는 계정",
+          "pinned": "이 탭에 고정됨",
+          "followsDefault": "기본 계정 따라가는 중"
+        },
         "BrowserTab": {
           "closeOthers": "다른 탭 닫기",
           "closeTabsToLeft": "왼쪽으로 탭 닫기"
@@ -14939,6 +14952,18 @@
         "copySessionIdSuccess": "세션 ID를 복사했습니다",
         "copySessionIdError": "세션 ID를 복사하지 못했습니다"
       }
+    },
+    "headquarters": {
+      "claudeAccountCard": {
+        "select": "Claude 계정 {{email}} 사용",
+        "openedSession": "{{email}} 계정으로 새 세션을 열었어요",
+        "setDefault": "앞으로 새 세션은 {{email}} 계정을 사용해요",
+        "alreadyCurrent": "이미 {{email}} 계정을 사용 중이에요.",
+        "setDefaultFailed": "Claude 계정을 바꾸지 못했어요. 변경된 내용은 없어요.",
+        "accountMissing": "해당 Claude 계정이 더 이상 없어요. 변경된 내용은 없어요.",
+        "unsupportedRuntime": "macOS와 WSL에서는 아직 세션별 Claude 계정을 지원하지 않아요. 변경된 내용은 없어요.",
+        "unsupportedWorkspace": "Claude 계정은 로컬 작업 공간에서만 고를 수 있어요. 변경된 내용은 없어요."
+      }
     }
   },
   "dashboardPopout": {
@@ -15041,7 +15066,10 @@
       "openActivity": "활동 보기",
       "closeActivity": "활동 보기 닫기",
       "projects": "프로젝트",
-      "workspaces": "워크스페이스"
+      "workspaces": "워크스페이스",
+      "pendingApprovals": "승인 대기 {{value0}}건",
+      "pendingWorkspaces": "확인이 필요한 워크스페이스",
+      "viewAllActivity": "활동 전체 보기"
     }
   },
   "browser": {
@@ -15098,71 +15126,32 @@
       "hiddenToast": "에이전트 탭이 숨겨졌습니다. 설정 → 실험 기능에서 다시 활성화하세요."
     }
   },
-  "company": {
-    "office": {
-      "app": "AI 개발 본부",
-      "project": "지사 사무실 · Project",
-      "workspace": "업무 공간 · Workspace",
-      "session": "회의실 · Session",
-      "coordinator": "팀장 · Coordinator",
-      "worker": "팀원 · Worker",
-      "self": "나",
-      "agent": "팀장 · {{value0}}",
-      "explorer": "업무 자료실",
-      "changes": "변경 파일",
-      "summary": "작업 요약",
-      "gitStatus": "Git 상태",
-      "usage": "본부 사용량",
-      "chooseProviders": "사용량 Provider 선택",
-      "providerLimit": "최대 3개까지 선택할 수 있습니다. 추가 Provider는 비활성화됩니다.",
-      "pendingApprovals": "결재 대기 {{value0}}건",
-      "window": { "5h": "5시간", "wk": "주간", "mo": "월간" },
-      "noUsage": "사용량 정보 없음",
-      "noData": "정보 없음",
-      "unmeasurable": "측정 불가",
-      "used": "사용",
-      "reset": "초기화",
-      "rooms": "{{value0}}개 회의실",
-      "roomsWithActive": "{{value0}}개 회의실 · {{value1}}개 근무 중",
-      "workerCount": "팀원 {{value0}}명",
-      "createMeetingRoom": "회의실 생성",
-      "createWorkspace": "업무 공간 생성",
-      "noRooms": "회의실 정보 없음",
-      "resetCountdown": "{{value0}} 후 초기화",
-      "resetNow": "지금 초기화",
-      "resetUnit": { "d": "{{value0}}일", "h": "{{value0}}시간", "m": "{{value0}}분" },
-      "pendingRooms": "결재 대기 회의실",
-      "viewAllActivity": "활동 전체 보기",
-      "participantLead": "팀장",
-      "participantMember": "팀원",
-      "participants": "팀장 {{value0}} · 팀원 {{value1}}",
-      "registerBranchOffice": "지사 사무실 등록",
-      "moveUpWorkspace": "위 회의실로 이동",
-      "moveDownWorkspace": "아래 회의실로 이동",
-      "agentState": {
-        "workingShort": "근무 중",
-        "waitingShort": "지시 대기",
-        "blockedShort": "검토 대기",
-        "permissionShort": "검토 대기",
-        "idleShort": "대기",
-        "unverifiableShort": "확인 불가",
-        "doneShort": "완료",
-        "interruptedShort": "오류",
-        "failedShort": "오류",
-        "working": "근무 중 · Working",
-        "monitoring": "근무 중 · Monitoring background tasks",
-        "waiting": "지시 대기 · Waiting for input",
-        "review": "검토 대기",
-        "idle": "검토 대기 · Idle",
-        "unverifiable": "검토 대기 · No recent update",
-        "blocked": "질문 있음 · Blocked",
-        "permission": "질문 있음 · Needs attention",
-        "question": "질문 있음",
-        "done": "완료 · Done",
-        "error": "오류",
-        "interrupted": "오류 · Interrupted",
-        "failed": "오류 · Failed"
-      }
+  "usageStrip": {
+    "usage": "사용량",
+    "chooseProviders": "사용량 Provider 선택",
+    "providerLimit": "최대 3개까지 선택할 수 있습니다. 추가 Provider는 비활성화됩니다.",
+    "window": {
+      "5h": "5시간",
+      "wk": "주간",
+      "mo": "월간"
+    },
+    "noUsage": "사용량 정보 없음",
+    "noData": "정보 없음",
+    "unmeasurable": "측정 불가",
+    "accountActive": "사용 중",
+    "accountFetching": "사용량 확인 중...",
+    "accountNoUsage": "사용량 정보 없음",
+    "resetCountdown": "{{value0}} 후 초기화",
+    "resetNow": "지금 초기화",
+    "resetUnit": {
+      "d": "{{value0}}일",
+      "h": "{{value0}}시간",
+      "m": "{{value0}}분"
+    }
+  },
+  "nativeChat": {
+    "sender": {
+      "you": "나"
     }
   }
 }

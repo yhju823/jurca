@@ -7,7 +7,6 @@ import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/R
 import { FloatingTerminalToggleButton } from '../components/floating-terminal/FloatingTerminalToggleButton'
 import { TerminalWorkbenchContainer } from '../components/TerminalWorkbenchContainer'
 import { HeadquartersUsageStrip } from '../components/headquarters/HeadquartersUsageStrip'
-import { WorkspaceOfficeHeader } from '../components/headquarters/WorkspaceOfficeHeader'
 import type { VirtualizedScrollAnchor } from '../hooks/useVirtualizedScrollAnchor'
 import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { RightSidebarToggle, TitlebarMainStrip } from './TitlebarMainStrip'
@@ -156,33 +155,42 @@ export function AppWorkspaceShell(props: {
                 <WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />
               )
             ) : null}
-            <div className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
+            <div className="relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden">
               {/* Why: automations/artifacts own their page headers; the stacked titlebar would be an empty 36px stripe. */}
               {layout.stackedSidebarOpen &&
               layout.activeView !== 'automations' &&
               layout.activeView !== 'artifacts' ? (
                 <div className="titlebar">{titlebarMainStrip}</div>
               ) : null}
-              <div className="shrink-0 border-b border-border/70 bg-background px-3 py-2">
+              {/* Why: anchor to the column top (beside the window controls) so it sits in the header row regardless of the strip/content below; the strip below reserves its width. */}
+              {layout.workspaceChromeActive && !layout.rightSidebarOpen && (
+                <div
+                  className="absolute top-0 z-10 flex items-center h-[36px]"
+                  style={
+                    {
+                      // Why: --window-controls-width keeps the toggle clear of the fixed window-controls overlay (138px on custom chrome, 0px otherwise); no internal spacer — one would cover the pane-actions Ellipsis button with an unclickable div.
+                      right: 'var(--window-controls-width)',
+                      WebkitAppRegion: 'no-drag'
+                    } as React.CSSProperties
+                  }
+                >
+                  {layout.showRightSidebarControls ? <RightSidebarToggle /> : null}
+                </div>
+              )}
+              <div
+                className="shrink-0 border-b border-border/70 bg-background px-3 py-2"
+                // Why: keep strip content clear of the floating right-sidebar toggle at the column's top-right.
+                style={
+                  layout.workspaceChromeActive &&
+                  !layout.rightSidebarOpen &&
+                  layout.showRightSidebarControls
+                    ? { paddingRight: 'calc(40px + var(--window-controls-width, 0px))' }
+                    : undefined
+                }
+              >
                 <HeadquartersUsageStrip />
               </div>
-              {layout.workspaceChromeActive ? <WorkspaceOfficeHeader /> : null}
               <div className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
-                {/* Why: match the RightSidebar header's 36px/top-0 so the toggle's vertical center is identical open vs closed — else the icon jitters. */}
-                {layout.workspaceChromeActive && !layout.rightSidebarOpen && (
-                  <div
-                    className="absolute top-0 z-10 flex items-center h-[36px]"
-                    style={
-                      {
-                        // Why: --window-controls-width keeps the toggle clear of the fixed window-controls overlay (138px on custom chrome, 0px otherwise); no internal spacer — one would cover the pane-actions Ellipsis button with an unclickable div.
-                        right: 'var(--window-controls-width)',
-                        WebkitAppRegion: 'no-drag'
-                      } as React.CSSProperties
-                    }
-                  >
-                    {layout.showRightSidebarControls ? <RightSidebarToggle /> : null}
-                  </div>
-                )}
                 <div className="flex flex-1 min-w-0 min-h-0 flex-col">
                   {layout.shouldMountTerminalWorkbench ? (
                     <TerminalWorkbenchContainer isVisible={layout.terminalWorkbenchVisible}>

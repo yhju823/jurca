@@ -10,6 +10,20 @@ export type ClaudeRuntimeAuthPreparation = {
   stripAuthEnv: boolean
   managedRefreshDeferredByLivePty?: boolean
   provenance: string
+  /** Set when the launch runs on a tab-pinned account's own managed dir instead of the shared runtime dir. */
+  pinnedAccountId?: string
+  /** Set when a requested pin could not be honored and the launch used the active account. */
+  pinnedFallback?: ClaudePinnedLaunchFallback
+}
+
+export type ClaudePinnedLaunchFallback =
+  | 'account-missing'
+  | 'unsupported-runtime'
+  | 'auth-unavailable'
+
+export type ClaudeLaunchOptions = {
+  /** Tab-pinned managed account; overrides the globally active account for this launch only. */
+  pinnedAccountId?: string | null
 }
 
 export type ClaudeSystemDefaultSnapshot = {

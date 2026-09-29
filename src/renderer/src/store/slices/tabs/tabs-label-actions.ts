@@ -17,6 +17,7 @@ export function createTabsLabelActions(
   | 'reorderUnifiedTabs'
   | 'setTabLabel'
   | 'setTabViewMode'
+  | 'setTabClaudeAccount'
   | 'toggleTabViewMode'
   | 'setTabCustomLabel'
   | 'setUnifiedTabColor'
@@ -64,6 +65,15 @@ export function createTabsLabelActions(
     setTabViewMode: (tabId, mode) => {
       set((state) => patchTab(state.unifiedTabsByWorktree, tabId, { viewMode: mode }) ?? {})
       mirrorTabViewModeToHost(get(), tabId, mode)
+    },
+
+    setTabClaudeAccount: (tabId, accountId) => {
+      set(
+        (state) =>
+          patchTab(state.unifiedTabsByWorktree, tabId, {
+            claudeAccountId: accountId ?? undefined
+          }) ?? {}
+      )
     },
 
     toggleTabViewMode: (tabId) => {

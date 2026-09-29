@@ -43,13 +43,15 @@ export function ClaudeSwitcherMenu({
   compact,
   iconOnly,
   asSubmenu = false,
-  triggerContent
+  triggerContent,
+  triggerClassName
 }: {
   claude: ProviderRateLimits
   compact: boolean
   iconOnly: boolean
   asSubmenu?: boolean
   triggerContent?: React.ReactNode
+  triggerClassName?: string
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [accountsExpanded, setAccountsExpanded] = useState(false)
@@ -206,6 +208,7 @@ export function ClaudeSwitcherMenu({
       iconOnly={iconOnly}
       asSubmenu={asSubmenu}
       triggerContent={triggerContent}
+      triggerClassName={triggerClassName}
       ariaLabel={translate(
         'auto.components.status.bar.StatusBar.3dd7ddfae1',
         'Open Claude details and account switcher'

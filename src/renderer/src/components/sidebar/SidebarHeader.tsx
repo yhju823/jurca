@@ -8,9 +8,8 @@ import { Popover, PopoverAnchor, PopoverArrow, PopoverContent } from '@/componen
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Sparkles, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 import { useAgentBucketCounts } from '@/components/dashboard/useAgentBucketCounts'
-import { AgentStateDot, type AgentDotState } from '@/components/AgentStateDot'
+import { agentStateLabel } from '@/components/AgentStateDot'
 import { activateAndRevealWorktree } from '@/lib/worktree-activation'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { useNow } from '@/hooks/use-now'
@@ -34,7 +33,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const updateSettings = useAppStore((s) => s.updateSettings)
   const agentsViewActive = sidebarBody === 'agents'
   const bucketCounts = useAgentBucketCounts()
-  const pendingRoomCount = bucketCounts.attention
+  const pendingCount = bucketCounts.attention
   const agentsSidebarIntroShown = useAppStore((s) => s.settings?.agentsSidebarIntroShown === true)
   const migratedFromExperimental = useAppStore(
     (s) => s.settings?.agentsSidebarMigratedFromExperimental === true
@@ -47,37 +46,9 @@ const SidebarHeader = React.memo(function SidebarHeader({
   const acknowledgeIntro = React.useCallback(() => {
     void updateSettings?.({ agentsSidebarIntroShown: true })
   }, [updateSettings])
-  const worktreesByRepo = useAppStore((s) => s.worktreesByRepo)
   const agentStatusByPaneKey = useAppStore((s) => s.agentStatusByPaneKey)
-  const roomCount = Object.values(worktreesByRepo ?? {}).reduce(
-    (count, rows) => count + rows.length,
-    0
-  )
-  const activeRoomCount = React.useMemo(() => {
-    const activeRooms = new Set<string>()
-    for (const entry of Object.values(agentStatusByPaneKey ?? {})) {
-      if (entry?.state === 'working' && entry.worktreeId) {
-        activeRooms.add(entry.worktreeId)
-      }
-    }
-    return activeRooms.size
-  }, [agentStatusByPaneKey])
-  const roomSummary =
-    roomCount > 0
-      ? officeVocabulary.roomSummary(
-          roomCount,
-          Object.keys(agentStatusByPaneKey ?? {}).length > 0 ? activeRoomCount : undefined
-        )
-      : null
-  const summaryCandidates: { state: AgentDotState; count: number }[] = [
-    { state: 'working', count: bucketCounts.working },
-    { state: 'permission', count: pendingRoomCount },
-    { state: 'done', count: bucketCounts.done },
-    { state: 'idle', count: bucketCounts.idle }
-  ]
-  const summaryItems = summaryCandidates.filter((item) => item.count > 0)
   const now = useNow(30_000, pendingOpen)
-  const pendingRooms = React.useMemo(() => {
+  const pendingWorktrees = React.useMemo(() => {
     const latestByWorktree = new Map<
       string,
       { worktreeId: string; state: 'blocked' | 'waiting'; updatedAt: number }
@@ -100,42 +71,24 @@ const SidebarHeader = React.memo(function SidebarHeader({
       .filter((pending) => pending.worktree)
       .sort((a, b) => a.updatedAt - b.updatedAt)
   }, [agentStatusByPaneKey, getKnownWorktreeById])
+  const sidebarTitle =
+    groupBy === 'repo'
+      ? translate('dashboard.sidebar.projects', 'Projects')
+      : translate('dashboard.sidebar.workspaces', 'Workspaces')
   const activityLabel = translate(
     agentsViewActive ? 'dashboard.sidebar.closeActivity' : 'dashboard.sidebar.openActivity',
     agentsViewActive ? 'Turn off activity view' : 'View activity'
   )
 
   return (
-    <div className="mt-2 flex min-h-8 min-w-0 items-start justify-between gap-1.5 px-2 py-1">
-      <div className="flex min-w-0 items-start gap-1">
-        <div className="min-w-0 pl-2">
-          <span
-            className="block truncate text-xs font-semibold text-muted-foreground/80"
-            data-sidebar-section-title={groupBy === 'repo' ? 'projects' : 'workspaces'}
-          >
-            {officeVocabulary.app()}
-          </span>
-          {roomSummary ? (
-            <span className="block truncate text-[11px] text-muted-foreground">{roomSummary}</span>
-          ) : null}
-          {summaryItems.length > 0 ? (
-            <span className="flex min-w-0 items-center gap-2 truncate text-[11px] text-muted-foreground">
-              {summaryItems.map((item) => (
-                <span key={item.state} className="inline-flex shrink-0 items-center gap-1">
-                  <AgentStateDot state={item.state} size="sm" title={null} />
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span>{`${officeVocabulary.stateShort(item.state)} ${item.count}`}</span>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      {officeVocabulary.stateWithOriginal(item.state)}
-                    </TooltipContent>
-                  </Tooltip>
-                </span>
-              ))}
-            </span>
-          ) : null}
-        </div>
+    <div className="mt-2 flex h-8 min-w-0 items-center justify-between gap-1.5 px-2">
+      <div className="flex min-w-0 items-center gap-1">
+        <span
+          className="select-none pl-2 pr-0.5 text-xs font-semibold text-muted-foreground/80"
+          data-sidebar-section-title={groupBy === 'repo' ? 'projects' : 'workspaces'}
+        >
+          {sidebarTitle}
+        </span>
       </div>
       <div className="flex shrink-0 items-center gap-1">
         <Popover
@@ -144,7 +97,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
             if (!open) {
               setPendingOpen(false)
               acknowledgeIntro()
-            } else if (pendingRoomCount > 0) {
+            } else if (pendingCount > 0) {
               setPendingOpen(true)
             }
           }}
@@ -165,7 +118,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
                     aria-label={activityLabel}
                     aria-pressed={agentsViewActive}
                     onClick={() => {
-                      if (pendingRoomCount > 0) {
+                      if (pendingCount > 0) {
                         setPendingOpen((open) => !open)
                         return
                       }
@@ -173,12 +126,12 @@ const SidebarHeader = React.memo(function SidebarHeader({
                     }}
                   >
                     <Bell className="size-3.5" strokeWidth={2.25} />
-                    {pendingRoomCount > 0 ? (
+                    {pendingCount > 0 ? (
                       <span
                         aria-hidden="true"
                         className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-3.5 rounded-full bg-primary px-1 text-[9px] font-semibold leading-3.5 text-primary-foreground"
                       >
-                        {pendingRoomCount}
+                        {pendingCount}
                       </span>
                     ) : null}
                   </Button>
@@ -186,9 +139,9 @@ const SidebarHeader = React.memo(function SidebarHeader({
               </span>
             </TooltipTrigger>
             <TooltipContent side="bottom" sideOffset={6}>
-              {pendingRoomCount > 0
-                ? translate('company.office.pendingApprovals', 'Pending approvals: {{value0}}', {
-                    value0: pendingRoomCount
+              {pendingCount > 0
+                ? translate('dashboard.sidebar.pendingApprovals', 'Pending approvals: {{value0}}', {
+                    value0: pendingCount
                   })
                 : activityLabel}
             </TooltipContent>
@@ -203,13 +156,13 @@ const SidebarHeader = React.memo(function SidebarHeader({
             aria-describedby={introDescriptionId}
           >
             <PopoverArrow />
-            {pendingOpen && pendingRooms.length > 0 ? (
+            {pendingOpen && pendingWorktrees.length > 0 ? (
               <div className="space-y-2.5">
                 <h3 id={introTitleId} className="text-sm font-semibold text-foreground">
-                  {translate('company.office.pendingRooms', 'Pending meeting rooms')}
+                  {translate('dashboard.sidebar.pendingWorkspaces', 'Workspaces awaiting you')}
                 </h3>
                 <div className="space-y-1">
-                  {pendingRooms.map((pending) => (
+                  {pendingWorktrees.map((pending) => (
                     <Button
                       key={pending.worktreeId}
                       type="button"
@@ -229,16 +182,9 @@ const SidebarHeader = React.memo(function SidebarHeader({
                         </span>
                       </span>
                       <span className="shrink-0 text-right text-[10px] text-muted-foreground">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="inline-flex rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">
-                              {officeVocabulary.stateShort(pending.state)}
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {officeVocabulary.stateWithOriginal(pending.state)}
-                          </TooltipContent>
-                        </Tooltip>
+                        <span className="inline-flex rounded-full bg-primary/10 px-1.5 py-0.5 text-primary">
+                          {agentStateLabel(pending.state)}
+                        </span>
                         <span className="block">
                           {formatUiRelativeTime(pending.updatedAt - now)}
                         </span>
@@ -256,7 +202,7 @@ const SidebarHeader = React.memo(function SidebarHeader({
                     setSidebarBody?.('agents')
                   }}
                 >
-                  {translate('company.office.viewAllActivity', 'View all activity')}
+                  {translate('dashboard.sidebar.viewAllActivity', 'View all activity')}
                 </Button>
               </div>
             ) : (

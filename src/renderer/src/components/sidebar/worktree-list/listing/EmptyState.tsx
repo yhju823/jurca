@@ -2,7 +2,6 @@ import React from 'react'
 import { CircleX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { translate } from '@/i18n/i18n'
-import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 
 export function SidebarWorktreeListEmptyState({
   hasFilters,
@@ -19,7 +18,9 @@ export function SidebarWorktreeListEmptyState({
     >
       <div className="worktree-sidebar-scrollbar flex h-full flex-col overflow-y-auto overflow-x-hidden pl-1 scrollbar-sleek pt-px">
         <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-[11px] text-muted-foreground">
-          <span>{officeVocabulary.noRooms()}</span>
+          <span>
+            {translate('auto.components.sidebar.WorktreeList.b7acbf038b', 'No workspaces found')}
+          </span>
           {hasFilters && (
             <Button
               variant="secondary"

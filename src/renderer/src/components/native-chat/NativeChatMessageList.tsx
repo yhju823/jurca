@@ -14,7 +14,6 @@ import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client'
 import type { NativeChatTurnActivity } from './native-chat-turn-activity'
 import { NativeChatTurnActivityLine } from './NativeChatTurnActivityLine'
 import { formatAgentTypeLabel } from '@/lib/agent-status'
-import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
 
 export { ProviderFrameRow } from './NativeChatTranscriptChrome'
 
@@ -242,8 +241,8 @@ export function NativeChatMessageList({
                   agent={session.agent}
                   senderLabel={
                     sender === 'user'
-                      ? officeVocabulary.self()
-                      : officeVocabulary.agent(formatAgentTypeLabel(session.agent))
+                      ? translate('nativeChat.sender.you', 'You')
+                      : formatAgentTypeLabel(session.agent)
                   }
                   showSenderHeader={index === 0 || sender !== previousSender}
                   expandSignal={expandSignal}

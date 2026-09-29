@@ -100,12 +100,12 @@
     "selectAll": "Tout sélectionner"
   },
   "tray": {
-    "openOrca": "Ouvrir Orca",
+    "openOrca": "Ouvrir Jurca",
     "quit": "Quitter",
     "minimizeNotice": {
-      "body": "Orca continue de tourner dans la zone de notification"
+      "body": "Jurca continue de tourner dans la zone de notification"
     },
-    "activityWaiting": "Orca - activité en attente",
+    "activityWaiting": "Jurca - activité en attente",
     "activityWaitingSuffix": "activité en attente"
   },
   "worktreeJumpPalette": {
@@ -1316,7 +1316,7 @@
         "76a95f7f47": "Créer",
         "f05d237049": "Ajoutez d'abord un projet",
         "f9eaa9e12d": "Ajouter un projet",
-        "6ca6ff404e": "ORCA",
+        "6ca6ff404e": "JURCA",
         "520304a067": "Logo Orca",
         "ce44fad849": "Dépendances manquantes",
         "c1cf168479": "Masquer",
@@ -16110,6 +16110,14 @@
           "switchToTerminalView": "Passer à la vue terminal",
           "switchToChatView": "Passer à la vue chat",
           "closeTabsToLeft": "Fermer les onglets à gauche"
+        },
+        "ClaudeAccountPinMenuSection": {
+          "claudeAccount": "Compte Claude",
+          "followActiveAccount": "Suivre le compte actif (par défaut)",
+          "appliesToNextLaunch": "S’applique au prochain lancement de Claude dans cet onglet. Les sessions en cours ne sont pas redémarrées.",
+          "unsupportedOnMac": "Pas encore pris en charge sur macOS : le compte actif est utilisé.",
+          "toastAccountMissing": "Le compte Claude épinglé a été supprimé. Cet onglet suit désormais le compte actif.",
+          "toastUnsupportedRuntime": "Les comptes Claude par onglet ne sont pas encore pris en charge sur macOS ni WSL. Le compte actif est utilisé."
         },
         "BrowserTab": {
           "closeOthers": "Fermer les autres",

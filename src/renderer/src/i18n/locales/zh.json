@@ -73,12 +73,12 @@
     "selectAll": "全选"
   },
   "tray": {
-    "openOrca": "打开 Orca",
+    "openOrca": "打开 Jurca",
     "quit": "退出",
     "minimizeNotice": {
-      "body": "Orca 仍在系统托盘中运行"
+      "body": "Jurca 仍在系统托盘中运行"
     },
-    "activityWaiting": "Orca - 活动等待中",
+    "activityWaiting": "Jurca - 活动等待中",
     "activityWaitingSuffix": "等待活动"
   },
   "worktreeJumpPalette": {
@@ -1162,7 +1162,7 @@
         "76a95f7f47": "创建",
         "f05d237049": "先添加一个项目",
         "f9eaa9e12d": "添加项目",
-        "6ca6ff404e": "ORCA",
+        "6ca6ff404e": "JURCA",
         "520304a067": "Orca 标志",
         "ce44fad849": "缺少依赖项",
         "c1cf168479": "隐藏",
@@ -14789,6 +14789,14 @@
           "switchToTerminalView": "切换到终端视图",
           "switchToChatView": "切换到聊天视图",
           "closeTabsToLeft": "关闭左侧的选项卡"
+        },
+        "ClaudeAccountPinMenuSection": {
+          "claudeAccount": "Claude 账号",
+          "followActiveAccount": "跟随当前账号（默认）",
+          "appliesToNextLaunch": "将在此标签页下次启动 Claude 时生效，正在运行的会话不会重启。",
+          "unsupportedOnMac": "macOS 暂不支持，将使用当前账号。",
+          "toastAccountMissing": "已固定的 Claude 账号已被移除，此标签页现在跟随当前账号。",
+          "toastUnsupportedRuntime": "macOS 和 WSL 暂不支持按标签页指定 Claude 账号，将使用当前账号。"
         },
         "BrowserTab": {
           "closeOthers": "关闭其他",

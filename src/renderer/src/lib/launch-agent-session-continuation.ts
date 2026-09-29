@@ -18,6 +18,7 @@ type LaunchAgentSessionContinuationArgs = {
   workspacePath: string
   initialCwd?: string | null
   launchSource: LaunchSource
+  claudeAccountId?: string
 }
 
 export async function detectAgentSessionContinuationAgents(
@@ -95,7 +96,8 @@ export async function launchAgentSessionContinuation({
   groupId,
   workspacePath,
   initialCwd,
-  launchSource
+  launchSource,
+  claudeAccountId
 }: LaunchAgentSessionContinuationArgs): Promise<boolean> {
   if (!(await ensureAgentAvailable(agent, worktreeId))) {
     return false
@@ -113,6 +115,7 @@ export async function launchAgentSessionContinuation({
     promptDelivery: 'submit-after-ready',
     launchSource,
     ...(initialCwd ? { initialCwd } : {}),
+    ...(claudeAccountId ? { claudeAccountId } : {}),
     onPromptDelivered: () =>
       toast.success(
         translate(

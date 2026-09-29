@@ -25,11 +25,9 @@ import { buildAgentRowLineageTree } from '@/components/dashboard/agent-row-linea
 import { DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE } from '../../../../shared/constants'
 import { revealElementInScrollContainer } from './worktree-sidebar-reveal'
 import { useWorktreeAgentExpansionState } from './worktree-card-agents-expansion-state'
+import { translate } from '@/i18n/i18n'
 import { activateStructuredAgentSessionTab } from '@/lib/structured-agent-session-tab-activation'
 import { selectAcknowledgedAgentTimes } from './worktree-card-agent-ack-inputs'
-import { officeVocabulary } from '@/components/headquarters/office-vocabulary'
-import { AgentIcon } from '@/lib/agent-catalog'
-import { agentTypeToIconAgent, formatAgentTypeLabel } from '@/lib/agent-status'
 
 export const SUPPRESS_WORKTREE_LIST_SCROLL_ADJUSTMENT_EVENT =
   'orca-suppress-worktree-list-scroll-adjustment'
@@ -65,23 +63,8 @@ const WorktreeCardAgents = React.memo(function WorktreeCardAgents({
   if (agents.length === 0) {
     return null
   }
-  const leadAgent = agents.find((agent) => !agent.lineage?.parentPaneKey) ?? agents[0]
-  const leadIcon = agentTypeToIconAgent(leadAgent.agentType)
   // Why: mount the inner body (owns the 30s useNow tick) only for non-empty rows, so idle worktrees pay no timer cost.
-  return (
-    <div className="flex flex-col gap-0.5">
-      <div className="flex min-w-0 items-center gap-1 text-[10px] text-muted-foreground">
-        <span className="shrink-0">{officeVocabulary.coordinator()}</span>
-        {leadIcon ? (
-          <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-worktree-sidebar-border bg-worktree-sidebar-accent/60 px-1.5 py-0.5">
-            <AgentIcon agent={leadIcon} size={11} />
-            <span className="truncate">{formatAgentTypeLabel(leadAgent.agentType)}</span>
-          </span>
-        ) : null}
-      </div>
-      <WorktreeCardAgentsBody worktreeId={worktreeId} agents={agents} className={className} />
-    </div>
-  )
+  return <WorktreeCardAgentsBody worktreeId={worktreeId} agents={agents} className={className} />
 })
 
 type BodyProps = {
@@ -380,9 +363,7 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
     const summaryAgents = hasLineage ? rootAgents : agents
     // Why: compact cards collapse multiple agents to one status line, except in send-target mode where rows are the picker surface.
     const shouldUseSummaryRow = summaryAgents.length > 1 && !isAgentSendTargetModeActive
-    const subjectLabel = officeVocabulary.workerCount(
-      hasLineage ? rootAgents.length : agents.length
-    )
+    const subjectLabel = `${hasLineage ? rootAgents.length : agents.length} agents`
 
     return (
       <div
@@ -393,7 +374,7 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
         onMouseDown={stopBubble}
         onPointerDown={stopBubble}
         role={hasLineage ? 'tree' : 'group'}
-        aria-label={officeVocabulary.worker()}
+        aria-label={translate('auto.components.sidebar.WorktreeCardAgents.1b0a156717', 'Agents')}
         data-compact-agent-list="true"
       >
         {agents.length === 0 ? null : shouldUseSummaryRow ? (
@@ -435,7 +416,7 @@ const WorktreeCardAgentsBody = React.memo(function WorktreeCardAgentsBody({
       onMouseDown={stopBubble}
       onPointerDown={stopBubble}
       role={hasLineage ? 'tree' : 'group'}
-      aria-label={officeVocabulary.worker()}
+      aria-label={translate('auto.components.sidebar.WorktreeCardAgents.1b0a156717', 'Agents')}
     >
       {rootAgents.map((rootAgent) => renderAgentBranch(rootAgent))}
     </div>

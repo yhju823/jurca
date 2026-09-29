@@ -1,4 +1,8 @@
 const liveClaudePtyIds = new Set<string>()
+// Why: a tab-pinned claude refreshes the single-use OAuth token inside its account's own managed dir,
+// so Orca's inactive-account refresh must know which accounts a live PTY holds. Not persisted: after a
+// restart a daemon-surviving pinned session is only covered by the global gate above.
+const pinnedAccountIdByPtyId = new Map<string, string>()
 // Why: ids restored from persistence at startup, not yet confirmed against the
 // daemon. They keep the OAuth refresh gate closed so an early managed refresh
 // cannot rotate the single-use refresh token out from under a Claude CLI that
@@ -74,16 +78,29 @@ export function confirmSeededClaudeLivePtys(aliveSessionIds: readonly string[]):
   notifyDrainedOnTransition(hadLivePtys)
 }
 
-export function markClaudePtySpawned(ptyId: string): void {
+export function markClaudePtySpawned(ptyId: string, pinnedAccountId?: string): void {
   liveClaudePtyIds.add(ptyId)
   seededUnconfirmedPtyIds.delete(ptyId)
+  if (pinnedAccountId) {
+    pinnedAccountIdByPtyId.set(ptyId, pinnedAccountId)
+  }
   persistence?.addClaudeLivePtySessionId(ptyId)
+}
+
+export function isClaudeAccountHeldByPinnedPty(accountId: string): boolean {
+  for (const heldAccountId of pinnedAccountIdByPtyId.values()) {
+    if (heldAccountId === accountId) {
+      return true
+    }
+  }
+  return false
 }
 
 export function markClaudePtyExited(ptyId: string): void {
   const hadLivePtys = liveClaudePtyIds.size > 0
   liveClaudePtyIds.delete(ptyId)
   seededUnconfirmedPtyIds.delete(ptyId)
+  pinnedAccountIdByPtyId.delete(ptyId)
   persistence?.removeClaudeLivePtySessionId(ptyId)
   notifyDrainedOnTransition(hadLivePtys)
 }

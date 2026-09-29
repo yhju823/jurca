@@ -155,7 +155,9 @@ const tabSchema = z.object({
   // newer build that wrote an unrecognized mode) by degrading to the safe
   // default instead of failing the whole-session parse. Legacy/missing stays
   // undefined → 'terminal' in the renderer.
-  viewMode: z.enum(['terminal', 'chat']).catch('terminal').optional()
+  viewMode: z.enum(['terminal', 'chat']).catch('terminal').optional(),
+  // Why: tab-pinned managed Claude account; a corrupt value degrades to "follow the active account".
+  claudeAccountId: z.string().min(1).optional().catch(undefined)
 })
 
 const tabGroupSchema = z.object({

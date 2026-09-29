@@ -1,3 +1,4 @@
+import { isClaudeLaunchIntent, resolveClaudeAccountPinForSpawn } from './claude-account-pin-spawn'
 import type { IpcPtyTransportOptions, PtyConnectResult, PtyTransport } from './pty-transport-types'
 
 type PtyConnectOptions = Parameters<PtyTransport['connect']>[0]
@@ -36,6 +37,12 @@ export async function spawnIpcPty(
     terminalColorQueryReplies,
     telemetry
   } = transportOptions
+  const spawnLaunchAgent = connectOptions.launchAgent ?? launchAgent
+  const spawnCommand = connectOptions.command ?? command
+  const claudeAccountId =
+    !connectionId && isClaudeLaunchIntent({ launchAgent: spawnLaunchAgent, command: spawnCommand })
+      ? await resolveClaudeAccountPinForSpawn({ worktreeId, tabId, shellOverride, projectRuntime })
+      : undefined
   const shouldSendLocalCwdFallback =
     cwdFallback === 'worktree' && !connectionId && !admittedSessionId
   return window.api.pty.spawn({
@@ -76,6 +83,7 @@ export async function spawnIpcPty(
     ...(leafId ? { leafId } : {}),
     ...(shellOverride ? { shellOverride } : {}),
     ...(projectRuntime ? { projectRuntime } : {}),
+    ...(claudeAccountId ? { claudeAccountId } : {}),
     ...(terminalColorQueryReplies ? { terminalColorQueryReplies } : {}),
     ...(telemetry ? { telemetry } : {})
   }) as Promise<IpcPtySpawnResponse>

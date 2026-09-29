@@ -224,7 +224,12 @@ export async function preparePtyIpcSpawnPreflight(ctx: PtyIpcSpawnState): Promis
   )
   ctx.claudeAuth =
     ctx.isClaudeLaunch && ctx.deps.prepareClaudeAuth
-      ? await ctx.deps.prepareClaudeAuth(initialSelectionTarget)
+      ? await ctx.deps.prepareClaudeAuth(initialSelectionTarget, {
+          pinnedAccountId:
+            typeof args.claudeAccountId === 'string' && args.claudeAccountId
+              ? args.claudeAccountId
+              : null
+        })
       : null
   ctx.spawnTiming.mark('auth')
 }

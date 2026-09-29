@@ -5,6 +5,7 @@ import {
   confirmSeededClaudeLivePtys,
   endClaudeAuthSwitch,
   hasLiveClaudePtys,
+  isClaudeAccountHeldByPinnedPty,
   isClaudeAuthSwitchInProgress,
   markClaudePtyExited,
   markClaudePtySpawned,
@@ -28,6 +29,16 @@ describe('Claude live PTY gate', () => {
     beginClaudeAuthSwitch()
 
     expect(isClaudeAuthSwitchInProgress()).toBe(true)
+  })
+
+  it('tracks the account a pinned PTY holds until it exits', () => {
+    markClaudePtySpawned('live-claude-pty', 'account-b')
+
+    expect(isClaudeAccountHeldByPinnedPty('account-b')).toBe(true)
+    expect(isClaudeAccountHeldByPinnedPty('account-a')).toBe(false)
+
+    markClaudePtyExited('live-claude-pty')
+    expect(isClaudeAccountHeldByPinnedPty('account-b')).toBe(false)
   })
 
   it('still rejects overlapping account switches', () => {

@@ -17,7 +17,6 @@ import { translate } from '@/i18n/i18n'
 import { hasGitHubBackedProject, type PreflightIssue } from './landing-preflight-issues'
 import { useLandingPreflightRuntime } from './landing-preflight-runtime'
 import { useLandingOrcaStarState, type LandingStarState } from './landing-github-star-state'
-import { officeVocabulary } from './headquarters/office-vocabulary'
 
 type ShortcutItem = {
   id: string
@@ -239,10 +238,10 @@ export default function Landing(): React.JSX.Element {
       {
         id: 'create',
         shortcut: createWorktreeShortcut,
-        action: officeVocabulary.createWorkspace(createTargetLabel === 'Worktree')
+        action: `Create ${createTargetLabel.toLowerCase()}`
       },
-      { id: 'up', shortcut: previousWorktreeShortcut, action: officeVocabulary.moveUpWorkspace() },
-      { id: 'down', shortcut: nextWorktreeShortcut, action: officeVocabulary.moveDownWorkspace() }
+      { id: 'up', shortcut: previousWorktreeShortcut, action: 'Move up workspace' },
+      { id: 'down', shortcut: nextWorktreeShortcut, action: 'Move down workspace' }
     ]
   }, [createTargetLabel, createWorktreeShortcut, nextWorktreeShortcut, previousWorktreeShortcut])
 
@@ -257,8 +256,8 @@ export default function Landing(): React.JSX.Element {
               className="size-12"
             />
           </div>
-          <h1 className="text-4xl font-bold tracking-tight text-foreground">
-            {officeVocabulary.app()}
+          <h1 className="text-4xl font-bold text-foreground tracking-tight">
+            {translate('auto.components.Landing.6ca6ff404e', 'JURCA')}
           </h1>
 
           {preflightIssues.length > 0 && <PreflightBanner issues={preflightIssues} repos={repos} />}
@@ -278,7 +277,7 @@ export default function Landing(): React.JSX.Element {
               onClick={() => openModal('add-repo')}
             >
               <FolderPlus className="size-3.5" />
-              {officeVocabulary.registerBranchOffice()}
+              {translate('auto.components.Landing.f9eaa9e12d', 'Add project')}
             </button>
 
             <button
@@ -286,7 +285,8 @@ export default function Landing(): React.JSX.Element {
               onClick={() => openModal('new-workspace-composer', { telemetrySource: 'unknown' })}
             >
               <GitBranchPlus className="size-3.5" />
-              {officeVocabulary.createWorkspace(createTargetLabel === 'Worktree')}
+              {translate('auto.components.Landing.76a95f7f47', 'Create')}{' '}
+              {createTargetLabel.toLowerCase()}
             </button>
           </div>
 

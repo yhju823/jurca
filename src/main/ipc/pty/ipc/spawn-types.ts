@@ -41,6 +41,8 @@ export type PtySpawnIpcArgs = {
   sessionId?: string
   shellOverride?: string
   projectRuntime?: ProjectExecutionRuntimeResolution
+  // Why: tab-pinned managed Claude account; loosely typed because it is untrusted IPC JSON validated in main.
+  claudeAccountId?: unknown
   terminalColorQueryReplies?: {
     foreground?: unknown
     background?: unknown

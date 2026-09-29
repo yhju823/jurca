@@ -73,12 +73,12 @@
     "selectAll": "Seleccionar todo"
   },
   "tray": {
-    "openOrca": "Abrir Orca",
+    "openOrca": "Abrir Jurca",
     "quit": "Salir",
     "minimizeNotice": {
-      "body": "Orca sigue ejecutándose en la bandeja del sistema"
+      "body": "Jurca sigue ejecutándose en la bandeja del sistema"
     },
-    "activityWaiting": "Orca: actividad en espera",
+    "activityWaiting": "Jurca: actividad en espera",
     "activityWaitingSuffix": "activity waiting"
   },
   "worktreeJumpPalette": {
@@ -1159,7 +1159,7 @@
         "76a95f7f47": "Crear",
         "f05d237049": "Añade un proyecto primero",
         "f9eaa9e12d": "Agregar proyecto",
-        "6ca6ff404e": "ORCA",
+        "6ca6ff404e": "JURCA",
         "520304a067": "logotipo de Orca",
         "ce44fad849": "Dependencias faltantes",
         "c1cf168479": "Ocultar",
@@ -14711,6 +14711,14 @@
           "switchToTerminalView": "Cambiar a la vista de terminal",
           "switchToChatView": "Cambiar a vista de chat",
           "closeTabsToLeft": "Cerrar pestañas a la izquierda"
+        },
+        "ClaudeAccountPinMenuSection": {
+          "claudeAccount": "Cuenta de Claude",
+          "followActiveAccount": "Seguir la cuenta activa (predeterminado)",
+          "appliesToNextLaunch": "Se aplica al próximo inicio de Claude en esta pestaña. Las sesiones en ejecución no se reinician.",
+          "unsupportedOnMac": "Aún no es compatible con macOS: se usa la cuenta activa.",
+          "toastAccountMissing": "Se eliminó la cuenta de Claude fijada. Esta pestaña ahora sigue la cuenta activa.",
+          "toastUnsupportedRuntime": "Las cuentas de Claude por pestaña aún no son compatibles con macOS ni WSL. Se usa la cuenta activa."
         },
         "BrowserTab": {
           "closeOthers": "Cerrar otras",

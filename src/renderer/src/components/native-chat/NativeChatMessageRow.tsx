@@ -26,7 +26,6 @@ import {
 } from './NativeChatTranscriptChrome'
 import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client'
 import { ProviderIcon } from '../status-bar/tooltip'
-import { officeVocabulary } from '../headquarters/office-vocabulary'
 
 /** One message: its prose first, then a collapsible run folding all of the
  *  turn's tool activity. Monochrome per STYLEGUIDE: user prompts read as a
@@ -95,7 +94,7 @@ export const MessageRow = memo(function MessageRow({
   const isSystem = message.role === 'system'
   const providerFrame = message.blocks.find((block) => block.type === 'text' && block.providerFrame)
   const resolvedSenderLabel =
-    senderLabel ?? (isUser ? officeVocabulary.self() : officeVocabulary.agent('Agent'))
+    senderLabel ?? (isUser ? translate('nativeChat.sender.you', 'You') : 'Agent')
   const senderHeader =
     !isReasoning && !isSystem && showSenderHeader ? (
       <div

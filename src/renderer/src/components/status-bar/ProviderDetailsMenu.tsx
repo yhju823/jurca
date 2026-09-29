@@ -26,7 +26,8 @@ export function ProviderDetailsMenu({
   onOpenChange,
   children,
   asSubmenu = false,
-  triggerContent
+  triggerContent,
+  triggerClassName
 }: {
   provider: ProviderRateLimits
   compact: boolean
@@ -41,6 +42,8 @@ export function ProviderDetailsMenu({
   // popover) with triggerContent as the full-width row instead of a segment.
   asSubmenu?: boolean
   triggerContent?: React.ReactNode
+  // Overrides the default full-width trigger styling when triggerContent is a compact control.
+  triggerClassName?: string
 }): React.JSX.Element {
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
   const usagePercentageDisplay = normalizeUsagePercentageDisplay(
@@ -99,9 +102,10 @@ export function ProviderDetailsMenu({
         <button
           type="button"
           className={
-            triggerContent
+            triggerClassName ??
+            (triggerContent
               ? 'block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
-              : 'inline-flex cursor-pointer items-center rounded px-1 py-0.5 hover:bg-accent/70'
+              : 'inline-flex cursor-pointer items-center rounded px-1 py-0.5 hover:bg-accent/70')
           }
           aria-label={ariaLabel}
         >
