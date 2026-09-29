@@ -21,6 +21,7 @@ import { setUnreadDockBadgeCount } from '../dock/unread-badge'
 import { destroySystemTray } from '../tray/system-tray'
 import { shutdownTelemetry } from '../telemetry/client'
 import { shutdownObservability } from '../observability'
+import { shutdownConsoleLog } from '../observability/console-log'
 import { isQuittingForUpdate } from '../updater'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { stopTccPromptNotice } from '../macos-tcc-prompt-notice'
@@ -254,6 +255,7 @@ function installWillQuitHandler(): void {
       })
       .then(() => shutdownTelemetry())
       .then(() => shutdownObservability())
+      .then(() => shutdownConsoleLog())
       .catch(() => {
         /* swallow — telemetry must never prevent app.quit() */
       })

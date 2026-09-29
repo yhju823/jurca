@@ -9,6 +9,7 @@ import { createHookStatusSessionTabsInvalidator } from '../agent-hooks/hook-stat
 import { initTelemetry, track } from '../telemetry/client'
 import { setCodexTrustGrantTelemetry } from '../codex/codex-trust-grant-telemetry'
 import { initObservability } from '../observability'
+import { installConsoleLog } from '../observability/console-log'
 import { recordDurableCrashBreadcrumb } from '../crash-reporting/durable-crash-breadcrumb'
 import { recoverPendingSkillTransactions } from '../skills/skill-transaction-startup-recovery'
 import { initCohortClassifier } from '../telemetry/cohort-classifier'
@@ -121,7 +122,9 @@ export function initializeMainProcessObservers(): void {
   // tracer's active sink is populated at the moment the first span fires.
   // Honors DO_NOT_TRACK / ORCA_TELEMETRY_DISABLED / ORCA_DIAGNOSTICS_DISABLED
   // / CI internally; those gates do not need to be re-checked here.
-  initObservability()
+  if (initObservability().localFileEnabled) {
+    installConsoleLog()
+  }
   recordDurableCrashBreadcrumb('main_process_lifecycle_started', {
     packaged: app.isPackaged,
     platform: process.platform
