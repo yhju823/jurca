@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runProcessSync } from '../shared/child-process/run-process'
@@ -75,8 +75,11 @@ describe.skipIf(process.platform !== 'darwin')(
           // The domain may never have been created; nothing to clean up.
         }
         // Why the file too: `defaults delete` empties the domain but leaves its plist behind, so
-        // without this every run litters the developer's ~/Library/Preferences.
-        rmSync(join(homedir(), 'Library', 'Preferences', `${domain}.plist`), { force: true })
+        // without this every run litters the developer's ~/Library/Preferences. userInfo, because
+        // cfprefsd writes the real home even while vitest redirects HOME.
+        rmSync(join(userInfo().homedir, 'Library', 'Preferences', `${domain}.plist`), {
+          force: true
+        })
       }
     })
 

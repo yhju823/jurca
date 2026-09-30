@@ -174,7 +174,9 @@ describe('refreshClaudeOauthCredentials', () => {
   it('returns null on a non-ok response and logs the status for diagnosability', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     netFetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) })
-    expect(await refreshClaudeOauthCredentials(credentials(), NOW)).toBeNull()
+    expect(
+      await refreshClaudeOauthCredentials(credentials({ refreshToken: 'logged-refresh' }), NOW)
+    ).toBeNull()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('429'))
     warn.mockRestore()
   })
@@ -193,6 +195,19 @@ describe('refreshClaudeOauthCredentials', () => {
     expect(a).toBe(b)
   })
 
+  it('hands a stale-blob caller the settled rotation instead of re-sending the consumed token', async () => {
+    netFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: 'fresh-access', refresh_token: 'rotated-refresh' })
+    })
+    const stale = credentials({ refreshToken: 'consumed-refresh' })
+    const first = await refreshClaudeOauthCredentials(stale, NOW)
+    const second = await refreshClaudeOauthCredentials(stale, NOW + 1_000)
+    expect(netFetchMock).toHaveBeenCalledTimes(1)
+    expect(second).toBe(first)
+    expect(parseClaudeOauthBlob(second!)?.refreshToken).toBe('rotated-refresh')
+  })
+
   it('backs off after a throttled response instead of retrying immediately', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     netFetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) })
@@ -206,6 +221,8 @@ describe('refreshClaudeOauthCredentials', () => {
 
   it('returns null when the request throws (never rejects)', async () => {
     netFetchMock.mockRejectedValue(new Error('network down'))
-    await expect(refreshClaudeOauthCredentials(credentials(), NOW)).resolves.toBeNull()
+    await expect(
+      refreshClaudeOauthCredentials(credentials({ refreshToken: 'throwing-refresh' }), NOW)
+    ).resolves.toBeNull()
   })
 })

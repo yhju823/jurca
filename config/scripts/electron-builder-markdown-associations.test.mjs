@@ -113,8 +113,8 @@ describe('electron-builder markdown file associations', () => {
     const script = stripNsisCommentLines(await readInstallerHooks())
 
     expect(script).toMatch(/taskkill[^\n]*\/IM\s+"?\$\{APP_EXECUTABLE_FILENAME\}"?/)
-    // Legacy name, so hosts left by builds that renamed the copy still get reaped.
-    expect(script).toMatch(/taskkill[^\n]*\/IM\s+"?orca-terminal-daemon\.exe"?/)
+    // Why: Jurca never shipped the legacy renamed host, so that image name only matches installed Orca's.
+    expect(script).not.toMatch(/orca-terminal-daemon\.exe/)
     // Scopes both kills to the uninstalling user: an elevated machine-wide uninstall must
     // not reach another logged-on user's session.
     expect(script).toMatch(/\/FI\s+"USERNAME eq /)

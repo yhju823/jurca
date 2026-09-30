@@ -20,6 +20,8 @@ import {
 import type { AgentSessionLaunchArgs } from '../../shared/agent-session-record'
 import { resolveStartupShell } from '../../shared/tui-agent-startup-shell'
 import { resolveAgentSessionResumeArgs } from './agent-session-resume-args'
+import { claudeHandoffConfigDirEnv } from '../claude/claude-tui-resume-launch'
+import { findClaudeManagedAccountIdByHome } from '../native-chat/claude-structured-managed-account-support'
 
 export class OrcaRuntimeWithGetAgentSessionExecutionNamespace extends OrcaRuntimeWithResolveWorktreeRemovalTarget {
   protected getAgentSessionExecutionNamespace(
@@ -138,6 +140,17 @@ export class OrcaRuntimeWithGetAgentSessionExecutionNamespace extends OrcaRuntim
       isRemote,
       terminalWindowsShell: settings.terminalWindowsShell
     })
+    const claudeHandoffEnv =
+      handoffAuthority && request.agent === 'claude'
+        ? claudeHandoffConfigDirEnv(handoffAuthority.providerRoot, settings)
+        : null
+    // Why: a handoff on a managed dir holds that account's token, so the default-switch gate must see it.
+    const claudeAccountId = claudeHandoffEnv?.CLAUDE_CONFIG_DIR
+      ? findClaudeManagedAccountIdByHome(
+          settings.claudeManagedAccounts,
+          handoffAuthority!.providerRoot
+        )
+      : null
     const startup = buildAgentResumeStartupPlan({
       agent: request.agent,
       providerSession: identity.providerSession,
@@ -152,9 +165,7 @@ export class OrcaRuntimeWithGetAgentSessionExecutionNamespace extends OrcaRuntim
         ...resolveTuiAgentLaunchEnv(request.agent, settings.agentDefaultEnv),
         ...(handoffAuthority && request.agent === 'codex'
           ? { CODEX_HOME: handoffAuthority.providerRoot }
-          : handoffAuthority && request.agent === 'claude'
-            ? { CLAUDE_CONFIG_DIR: handoffAuthority.providerRoot }
-            : {})
+          : (claudeHandoffEnv ?? {}))
       },
       ompResumeFilePath: request.ompResumeFilePath,
       sessionOptions: this.toAgentSessionOptions(request.launchPreferences),
@@ -180,6 +191,7 @@ export class OrcaRuntimeWithGetAgentSessionExecutionNamespace extends OrcaRuntim
       tabId: request.placement?.tabId,
       leafId: request.placement?.leafId,
       agentSessionClaim: claim,
+      ...(claudeAccountId ? { claudeAccountId } : {}),
       ...(handoffAuthority
         ? {
             launchToken: handoffAuthority.spawnToken,

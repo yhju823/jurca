@@ -14,6 +14,7 @@ import {
   readManagedClaudeKeychainCredentials,
   writeManagedClaudeKeychainCredentials
 } from './keychain'
+import { unlinkClaudeManagedProjectsDir } from './runtime-auth/claude-managed-projects-link'
 
 export type ClaudeManagedAuthLocation = {
   managedAuthPath: string
@@ -141,6 +142,7 @@ export class ClaudeManagedAuthStorage {
   async remove(accountId: string, candidatePath: string): Promise<void> {
     try {
       const managedAuthPath = await this.assertOwned(candidatePath, accountId)
+      unlinkClaudeManagedProjectsDir(managedAuthPath)
       rmSync(resolve(managedAuthPath, '..'), { recursive: true, force: true })
     } catch (error) {
       console.warn('[claude-accounts] Refusing to remove untrusted managed auth:', error)

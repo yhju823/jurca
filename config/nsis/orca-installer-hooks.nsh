@@ -69,7 +69,8 @@
     Push $1
     Push $2
     ; The host exe is a verbatim copy of the app exe, so the app's own image name
-    ; reaches it; the second name covers hosts left by builds that renamed the copy.
+    ; reaches it. No orca-terminal-daemon.exe kill: Jurca never shipped that name, so it
+    ; could only reap an installed Orca's legacy daemon host.
     ; Filtered to the current user like upstream's per-user KILL_PROCESS, so an
     ; elevated machine-wide uninstall cannot reach another logged-on user's session.
     ; NSIS expands USERNAME itself: routing through cmd.exe only to get %USERNAME%
@@ -85,8 +86,6 @@
       StrCpy $2 '/FI "USERNAME eq $1"'
     ${endIf}
     nsExec::Exec 'taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" $2'
-    Pop $0
-    nsExec::Exec 'taskkill /F /IM "orca-terminal-daemon.exe" $2'
     Pop $0
     Pop $2
     Pop $1

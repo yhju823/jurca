@@ -16,8 +16,11 @@ import {
 import type { ClaudeStructuredAuthPolicy } from '../claude-accounts/claude-structured-auth-policy'
 import {
   CLAUDE_AUTH_SWITCH_SETTLE_TIMEOUT_MS,
+  isClaudeAccountHeldByPinnedPty,
   whenClaudeAuthSwitchSettles
 } from '../claude-accounts/live-pty-gate'
+import { linkClaudeManagedProjectsDir } from '../claude-accounts/runtime-auth/claude-managed-projects-link'
+import { getSelectedClaudeAccountIdForTarget } from '../claude-accounts/runtime-selection'
 import { AgentSessionPreSpawnError } from '../native-chat/agent-session-wire/structured-agent-session-adapter'
 import {
   findClaudeManagedAccountIdByHome,
@@ -152,6 +155,41 @@ export type ClaudeStructuredLaunchResolverDeps = {
   authSwitchSettleTimeoutMs?: number
   /** Account state for the managed-account gate; null when it cannot be read, which refuses. */
   readManagedAccountGate?: () => ClaudeManagedAccountGateSettings | null
+  /** Shares the managed dir's transcripts with the runtime dir; false keeps the launch on the managed dir. */
+  linkManagedProjects?: (managedDir: string, accountId: string) => boolean
+}
+
+function linkManagedProjectsToRuntimeDir(managedDir: string, accountId: string): boolean {
+  return linkClaudeManagedProjectsDir(managedDir, defaultClaudeConfigDir(), {
+    canMigrate: !isClaudeAccountHeldByPinnedPty(accountId)
+  })
+}
+
+/**
+ * The config dir every launch of a session recorded against `accountHomePath` runs from. The
+ * default host account's token lives in the runtime dir unpinned terminals use, so running a
+ * frozen session from its managed dir too would hold a second copy of that single-use token.
+ */
+export function claudeLaunchConfigDirForAccountHome(input: {
+  accountHomePath: string
+  settings: ClaudeManagedAccountGateSettings | null
+  linkManagedProjects?: (managedDir: string, accountId: string) => boolean
+}): { configDir: string; accountId: string | null; onRuntimeDir: boolean } {
+  const accountId = findClaudeManagedAccountIdByHome(
+    input.settings?.claudeManagedAccounts,
+    input.accountHomePath
+  )
+  const onRuntimeDir =
+    accountId !== null &&
+    process.platform !== 'darwin' &&
+    input.settings !== null &&
+    accountId === getSelectedClaudeAccountIdForTarget(input.settings, { runtime: 'host' }) &&
+    (input.linkManagedProjects ?? linkManagedProjectsToRuntimeDir)(input.accountHomePath, accountId)
+  return {
+    configDir: onRuntimeDir ? defaultClaudeConfigDir() : input.accountHomePath,
+    accountId,
+    onRuntimeDir
+  }
 }
 
 /**
@@ -254,6 +292,12 @@ export function createClaudeStructuredLaunchResolver(
     // use, so an explicit override is refused rather than silently beating the pin. A frozen
     // session is under its account even when the default names another (or none).
     const stripAuthEnv = auth.stripAuthEnv || frozenAccountId !== null
+    const launchDir = claudeLaunchConfigDirForAccountHome({
+      accountHomePath: record.accountHome.path,
+      settings: gateSettings,
+      ...(deps.linkManagedProjects ? { linkManagedProjects: deps.linkManagedProjects } : {})
+    })
+    const onRuntimeDir = launchDir.onRuntimeDir
     if (stripAuthEnv && hasClaudeAuthEnvConflict(overlay)) {
       throw new Error(CLAUDE_AUTH_ENV_CONFLICT_MESSAGE)
     }
@@ -287,7 +331,7 @@ export function createClaudeStructuredLaunchResolver(
         extraArgs: {
           ...durable.extraArgs,
           ...CLAUDE_STRUCTURED_BASE_OPTIONS.extraArgs,
-          ...(frozenAccountId ? frozenSessionUserSettingsArg() : {})
+          ...(frozenAccountId && !onRuntimeDir ? frozenSessionUserSettingsArg() : {})
         },
         ...(head?.handle.provider === 'claude'
           ? {
@@ -298,7 +342,7 @@ export function createClaudeStructuredLaunchResolver(
       },
       cwd: await deps.resolveWorkspacePath(record.location.workspaceId),
       env,
-      claudeConfigDir: record.accountHome.path,
+      claudeConfigDir: launchDir.configDir,
       ...(frozenAccountId ? { claudeAccountId: frozenAccountId } : {}),
       providerSessionId,
       resumeLeafUuid: head?.handle.provider === 'claude' ? head.handle.leafUuid : null,

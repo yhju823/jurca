@@ -51,6 +51,8 @@ export type TerminalCreateOptions = {
   agentSessionClaim?: AgentSessionExecutionClaim
   agentSessionCreateOperationId?: string
   structuredAgentSessionId?: string
+  /** Managed Claude account the PTY holds, registered like a tab pinned to it. */
+  claudeAccountId?: string
   signal?: AbortSignal
   onPtySpawnCommitted?: () => void
   deferMobileSessionPublish?: boolean

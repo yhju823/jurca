@@ -18,6 +18,9 @@ const THROTTLED_COOLDOWN_MS = 60_000
 const REJECTED_COOLDOWN_MS = 10 * 60_000
 const inFlightRefreshes = new Map<string, Promise<string | null>>()
 const refreshCooldownUntil = new Map<string, number>()
+// Why: a caller that read the blob before another rotated it would re-send the consumed token (400 + cooldown); hand it the rotation instead.
+const SETTLED_REFRESH_REUSE_MS = 60_000
+const settledRefreshes = new Map<string, { credentialsJson: string; until: number }>()
 
 type ClaudeOauthBlob = {
   accessToken?: unknown
@@ -130,19 +133,47 @@ export async function refreshClaudeOauthCredentials(
   credentialsJson: string,
   now: number = Date.now()
 ): Promise<string | null> {
+  pruneExpiredRefreshState(now)
   const refreshToken = readRefreshToken(credentialsJson)
-  if (!refreshToken || (refreshCooldownUntil.get(refreshToken) ?? 0) > now) {
+  if (!refreshToken || refreshCooldownUntil.has(refreshToken)) {
     return null
+  }
+  const settled = settledRefreshes.get(refreshToken)
+  if (settled) {
+    return settled.credentialsJson
   }
   const pending = inFlightRefreshes.get(refreshToken)
   if (pending) {
     return pending
   }
-  const request = requestRefreshedCredentials(credentialsJson, refreshToken, now).finally(() => {
-    inFlightRefreshes.delete(refreshToken)
-  })
+  const request = requestRefreshedCredentials(credentialsJson, refreshToken, now)
+    .then((refreshed) => {
+      if (refreshed) {
+        settledRefreshes.set(refreshToken, {
+          credentialsJson: refreshed,
+          until: now + SETTLED_REFRESH_REUSE_MS
+        })
+      }
+      return refreshed
+    })
+    .finally(() => {
+      inFlightRefreshes.delete(refreshToken)
+    })
   inFlightRefreshes.set(refreshToken, request)
   return request
+}
+
+function pruneExpiredRefreshState(now: number): void {
+  for (const [token, until] of refreshCooldownUntil) {
+    if (until <= now) {
+      refreshCooldownUntil.delete(token)
+    }
+  }
+  for (const [token, settled] of settledRefreshes) {
+    if (settled.until <= now) {
+      settledRefreshes.delete(token)
+    }
+  }
 }
 
 async function requestRefreshedCredentials(

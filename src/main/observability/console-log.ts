@@ -37,12 +37,16 @@ function attachRenderer(contents: WebContents): void {
     if (event.level !== 'warning' && event.level !== 'error') {
       return
     }
-    sink?.push(
-      consoleLogRecord('renderer', event.level, event.message, {
-        source: event.sourceId,
-        line: event.lineNumber
-      })
-    )
+    try {
+      sink?.push(
+        consoleLogRecord('renderer', event.level, event.message, {
+          source: event.sourceId,
+          line: event.lineNumber
+        })
+      )
+    } catch {
+      /* logging must never break main */
+    }
   })
 }
 

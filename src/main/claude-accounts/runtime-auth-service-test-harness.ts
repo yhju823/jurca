@@ -162,8 +162,9 @@ export function cleanupRuntimeAuthTestState(): void {
   if (originalPlatform) {
     Object.defineProperty(process, 'platform', originalPlatform)
   }
-  rmSync(testState.userDataDir, { recursive: true, force: true })
+  // Why: managed dirs may link into the fake home's projects; delete the target first so no link is followed.
   rmSync(testState.fakeHomeDir, { recursive: true, force: true })
+  rmSync(testState.userDataDir, { recursive: true, force: true })
 }
 
 export function createSettings(overrides: Partial<GlobalSettings> = {}): GlobalSettings {

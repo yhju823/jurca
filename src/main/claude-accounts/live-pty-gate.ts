@@ -1,13 +1,17 @@
 const liveClaudePtyIds = new Set<string>()
 // Why: a tab-pinned claude refreshes the single-use OAuth token inside its account's own managed dir,
 // so Orca's inactive-account refresh must know which accounts a live PTY holds. Not persisted: after a
-// restart a daemon-surviving pinned session is only covered by the global gate above.
+// restart a daemon-surviving pinned session is covered by restoredPtyIds.
 const pinnedAccountIdByPtyId = new Map<string, string>()
 // Why: ids restored from persistence at startup, not yet confirmed against the
 // daemon. They keep the OAuth refresh gate closed so an early managed refresh
 // cannot rotate the single-use refresh token out from under a Claude CLI that
 // survived the app restart inside the daemon.
 const seededUnconfirmedPtyIds = new Set<string>()
+// Why: a survivor of an app restart may hold any account's token (its pin/launch account wasn't persisted).
+const restoredPtyIds = new Set<string>()
+// Why: unpinned CLIs keep the token of the default they launched under, even after the default moves away.
+const possiblyHeldByUnpinnedAccountIds = new Set<string>()
 let switchInProgress = false
 // Woken by endClaudeAuthSwitch so a caller past the point of no return can wait the
 // swap out instead of refusing. See whenClaudeAuthSwitchSettles.
@@ -52,6 +56,7 @@ export function seedLiveClaudePtysFromPersistence(sessionIds: readonly string[])
   for (const sessionId of sessionIds) {
     liveClaudePtyIds.add(sessionId)
     seededUnconfirmedPtyIds.add(sessionId)
+    restoredPtyIds.add(sessionId)
   }
 }
 
@@ -71,10 +76,12 @@ export function confirmSeededClaudeLivePtys(aliveSessionIds: readonly string[]):
   for (const sessionId of seededUnconfirmedPtyIds) {
     if (!alive.has(sessionId)) {
       liveClaudePtyIds.delete(sessionId)
+      restoredPtyIds.delete(sessionId)
       persistence?.removeClaudeLivePtySessionId(sessionId)
     }
   }
   seededUnconfirmedPtyIds.clear()
+  releaseUnpinnedHoldsIfDrained()
   notifyDrainedOnTransition(hadLivePtys)
 }
 
@@ -83,6 +90,7 @@ export function markClaudePtySpawned(ptyId: string, pinnedAccountId?: string): v
   seededUnconfirmedPtyIds.delete(ptyId)
   if (pinnedAccountId) {
     pinnedAccountIdByPtyId.set(ptyId, pinnedAccountId)
+    restoredPtyIds.delete(ptyId)
   }
   persistence?.addClaudeLivePtySessionId(ptyId)
 }
@@ -96,11 +104,44 @@ export function isClaudeAccountHeldByPinnedPty(accountId: string): boolean {
   return false
 }
 
+function hasUnpinnedLiveClaude(): boolean {
+  for (const id of liveClaudePtyIds) {
+    if (!pinnedAccountIdByPtyId.has(id)) {
+      return true
+    }
+  }
+  return false
+}
+
+function releaseUnpinnedHoldsIfDrained(): void {
+  if (!hasUnpinnedLiveClaude()) {
+    possiblyHeldByUnpinnedAccountIds.clear()
+  }
+}
+
+/** Call before the default account moves away from `accountId`. */
+export function noteClaudeAccountLeavingDefault(accountId: string): void {
+  if (hasUnpinnedLiveClaude()) {
+    possiblyHeldByUnpinnedAccountIds.add(accountId)
+  }
+}
+
+/** Whether a live CLI may hold this account's single-use refresh token, so Orca must not rotate it. */
+export function isClaudeAccountPossiblyHeld(accountId: string): boolean {
+  return (
+    restoredPtyIds.size > 0 ||
+    possiblyHeldByUnpinnedAccountIds.has(accountId) ||
+    isClaudeAccountHeldByPinnedPty(accountId)
+  )
+}
+
 export function markClaudePtyExited(ptyId: string): void {
   const hadLivePtys = liveClaudePtyIds.size > 0
   liveClaudePtyIds.delete(ptyId)
   seededUnconfirmedPtyIds.delete(ptyId)
+  restoredPtyIds.delete(ptyId)
   pinnedAccountIdByPtyId.delete(ptyId)
+  releaseUnpinnedHoldsIfDrained()
   persistence?.removeClaudeLivePtySessionId(ptyId)
   notifyDrainedOnTransition(hadLivePtys)
 }
@@ -130,6 +171,7 @@ export function markClaudeStructuredChildExited(childKey: string): void {
   const hadLivePtys = liveClaudePtyIds.size > 0
   liveClaudePtyIds.delete(structuredChildGateId(childKey))
   pinnedAccountIdByPtyId.delete(structuredChildGateId(childKey))
+  releaseUnpinnedHoldsIfDrained()
   notifyDrainedOnTransition(hadLivePtys)
 }
 

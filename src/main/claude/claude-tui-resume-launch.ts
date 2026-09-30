@@ -11,7 +11,11 @@ import {
 } from '../claude-accounts/environment'
 import { buildClaudeChildProcessEnv } from './claude-child-process-environment'
 import { claudeConfigDirEnvPatch } from './claude-config-dir-pin'
-import { CLAUDE_DEFAULT_SETTING_SOURCES } from './claude-structured-launch-resolution'
+import {
+  CLAUDE_DEFAULT_SETTING_SOURCES,
+  claudeLaunchConfigDirForAccountHome
+} from './claude-structured-launch-resolution'
+import type { ClaudeManagedAccountGateSettings } from '../native-chat/claude-structured-managed-account-support'
 import { CLAUDE_SPAWN_TOKEN_ENV } from './claude-structured-owner-identity'
 
 export const CLAUDE_TUI_RESUME_BASE_ARGS = [
@@ -40,6 +44,18 @@ export type ClaudeTuiResumeLaunchBuilderDeps = {
    * is their only credential. Build it with claudeStructuredAuthPolicyForSettings.
    */
   resolveAuthPolicy: () => Promise<ClaudeStructuredAuthPolicy> | ClaudeStructuredAuthPolicy
+  /** Account state that picks the runtime or managed dir, as the structured launch resolver does. */
+  readManagedAccountGate?: () => ClaudeManagedAccountGateSettings | null
+  linkManagedProjects?: (managedDir: string, accountId: string) => boolean
+}
+
+/** The CLAUDE_CONFIG_DIR a chat-to-TUI handoff pins; none while the account runs from the runtime dir. */
+export function claudeHandoffConfigDirEnv(
+  accountHomePath: string,
+  settings: ClaudeManagedAccountGateSettings | null
+): { CLAUDE_CONFIG_DIR?: string } {
+  const launchDir = claudeLaunchConfigDirForAccountHome({ accountHomePath, settings })
+  return launchDir.onRuntimeDir ? {} : { CLAUDE_CONFIG_DIR: launchDir.configDir }
 }
 
 export function createClaudeTuiResumeLaunchBuilder(
@@ -81,7 +97,14 @@ export function createClaudeTuiResumeLaunchBuilder(
       {
         ...carriedAuth,
         ...configuredEnv,
-        ...claudeConfigDirEnvPatch(record.accountHome.path, { env: inheritedEnv }),
+        ...claudeConfigDirEnvPatch(
+          claudeLaunchConfigDirForAccountHome({
+            accountHomePath: record.accountHome.path,
+            settings: deps.readManagedAccountGate?.() ?? null,
+            ...(deps.linkManagedProjects ? { linkManagedProjects: deps.linkManagedProjects } : {})
+          }).configDir,
+          { env: inheritedEnv }
+        ),
         ORCA_AGENT_LAUNCH_TOKEN: spawnToken,
         [CLAUDE_SPAWN_TOKEN_ENV]: spawnToken
       },

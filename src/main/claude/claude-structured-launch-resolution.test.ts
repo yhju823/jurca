@@ -16,6 +16,7 @@ import {
   claudeSessionIdForOrcaSession,
   createClaudeStructuredLaunchResolver
 } from './claude-structured-launch-resolution'
+import { defaultClaudeConfigDir } from './claude-config-dir-pin'
 
 const SESSION_ID = 'orca-session-1'
 const IDENTITY = { sessionId: SESSION_ID } as Parameters<
@@ -395,18 +396,48 @@ describe('claude structured launch resolution', () => {
       }
 
       function frozenResolver(
-        gate: ClaudeManagedAccountGateSettings,
-        overlay?: Record<string, string>
+        gate: ClaudeManagedAccountGateSettings | (() => ClaudeManagedAccountGateSettings),
+        overlay?: Record<string, string>,
+        linkManagedProjects: (managedDir: string, accountId: string) => boolean = () => true
       ) {
+        const read = typeof gate === 'function' ? gate : () => gate
         return createClaudeStructuredLaunchResolver({
           store: { getRecord: () => FROZEN } as unknown as AgentSessionRecordStore,
           resolveWorkspacePath: async (id) => `/repos/${id}`,
           resolveCommand: () => '/usr/local/bin/claude',
-          resolveAuthPolicy: () => claudeStructuredAuthPolicyForSettings(gate),
-          readManagedAccountGate: () => gate,
+          resolveAuthPolicy: () => claudeStructuredAuthPolicyForSettings(read()),
+          readManagedAccountGate: read,
+          linkManagedProjects,
           ...(overlay ? { resolveEnv: () => overlay } : {})
         })
       }
+
+      // Regression: a chat on the default account's managed dir held a second live copy of the
+      // single-use refresh token that unpinned terminals use from ~/.claude.
+      it.skipIf(process.platform === 'darwin')(
+        'follows its account between the runtime dir and its managed dir on every acquisition',
+        async () => {
+          let gate = HOST_SELECTED
+          const resolve = frozenResolver(() => gate)
+
+          const whileDefault = await resolve({ identity: IDENTITY })
+          expect(whileDefault.claudeConfigDir).toBe(defaultClaudeConfigDir())
+          expect(whileDefault.claudeAccountId).toBe('host-1')
+          expect(whileDefault.options.extraArgs).not.toHaveProperty('settings')
+
+          gate = OTHER_ACTIVE
+          await expect(resolve({ identity: IDENTITY })).resolves.toMatchObject({
+            claudeConfigDir: '/managed/host-1',
+            claudeAccountId: 'host-1'
+          })
+        }
+      )
+
+      it('stays on its managed dir when its transcripts cannot be shared', async () => {
+        await expect(
+          frozenResolver(HOST_SELECTED, undefined, () => false)({ identity: IDENTITY })
+        ).resolves.toMatchObject({ claudeConfigDir: '/managed/host-1' })
+      })
 
       it('launches under its own dir even after the default moved to another account', async () => {
         await expect(frozenResolver(OTHER_ACTIVE)({ identity: IDENTITY })).resolves.toMatchObject({

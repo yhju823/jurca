@@ -6,12 +6,20 @@ import {
   rmSync,
   readFileSync,
   existsSync,
+  openSync,
   statSync,
   writeFileSync
 } from 'node:fs'
+import type * as NodeFsModule from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFsModule>()
+  return { ...actual, openSync: vi.fn(actual.openSync) }
+})
+
 import { createLocalFileSink, getRotatedFamilySize, listRotatedFiles } from './local-file-sink'
 
 let dir: string
@@ -109,6 +117,26 @@ describe('local-file-sink — basic write', () => {
 })
 
 describe('local-file-sink — rotation', () => {
+  it('does not throw when the post-rotation reopen fails', () => {
+    const file = join(dir, 'test.ndjson')
+    const sink = createLocalFileSink({
+      filePath: file,
+      maxBytes: 150,
+      maxFiles: 3,
+      batchWindowMs: 100_000,
+      flushBufferThreshold: 1
+    })
+    sink.push(makeRecord(0))
+    vi.mocked(openSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' })
+    })
+    expect(() => sink.push(makeRecord(1))).not.toThrow()
+    sink.close()
+
+    // The write path's reopen-and-retry lands the record once the file opens again.
+    expect(JSON.parse(readFileSync(file, 'utf8').trim())).toMatchObject({ i: 1 })
+  })
+
   it('rotates when the byte cap is exceeded', () => {
     const file = join(dir, 'test.ndjson')
     // ~120 bytes per record × 5 records = ~600 bytes; cap at 500 forces

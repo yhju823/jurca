@@ -1,3 +1,4 @@
+import { APP_USER_DATA_DIR_NAME } from '../../shared/fork-app-identity'
 import { buildWindowsAgentHookPostCommand } from '../agent-hooks/installer-utils'
 import {
   buildPosixHookPayloadCapture,
@@ -24,6 +25,8 @@ export function buildCommandCodeManagedScript(
       'if not defined APPDATA exit /b 0',
       'if exist "%APPDATA%\\orca-dev\\agent-hooks" for /r "%APPDATA%\\orca-dev\\agent-hooks" %%F in (endpoint.cmd) do call :maybeSourceEndpoint "%%~fF"',
       'if "%ORCA_AGENT_HOOK_TOKEN%"=="" if exist "%APPDATA%\\orca\\agent-hooks" for /r "%APPDATA%\\orca\\agent-hooks" %%F in (endpoint.cmd) do call :maybeSourceEndpoint "%%~fF"',
+      // Why: ~/.orca hook scripts are shared with installed Orca; the port match picks the owning app.
+      `if "%ORCA_AGENT_HOOK_TOKEN%"=="" if exist "%APPDATA%\\${APP_USER_DATA_DIR_NAME}\\agent-hooks" for /r "%APPDATA%\\${APP_USER_DATA_DIR_NAME}\\agent-hooks" %%F in (endpoint.cmd) do call :maybeSourceEndpoint "%%~fF"`,
       'exit /b 0',
       ':maybeSourceEndpoint',
       'if not "%ORCA_AGENT_HOOK_TOKEN%"=="" exit /b 0',
@@ -111,7 +114,9 @@ export function buildCommandCodeManagedScript(
     '    "${XDG_CONFIG_HOME:-$HOME/.config}/orca-dev/agent-hooks"/*/endpoint.env \\',
     '    "${XDG_CONFIG_HOME:-$HOME/.config}/orca-dev/agent-hooks/endpoint.env" \\',
     '    "$HOME/Library/Application Support/orca/agent-hooks/endpoint.env" \\',
-    '    "${XDG_CONFIG_HOME:-$HOME/.config}/orca/agent-hooks/endpoint.env"; do',
+    '    "${XDG_CONFIG_HOME:-$HOME/.config}/orca/agent-hooks/endpoint.env" \\',
+    `    "$HOME/Library/Application Support/${APP_USER_DATA_DIR_NAME}/agent-hooks/endpoint.env" \\`,
+    `    "\${XDG_CONFIG_HOME:-$HOME/.config}/${APP_USER_DATA_DIR_NAME}/agent-hooks/endpoint.env"; do`,
     '    [ -r "$endpoint" ] || continue',
     '    endpoint_port=$(sed -n "s/^ORCA_AGENT_HOOK_PORT=//p" "$endpoint" | head -n 1)',
     '    if [ "$endpoint_port" = "$ORCA_AGENT_HOOK_PORT" ]; then',

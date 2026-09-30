@@ -1,5 +1,5 @@
 import type { ProviderRateLimits } from '../../shared/rate-limit-types'
-import { isClaudeAccountHeldByPinnedPty } from '../claude-accounts/live-pty-gate'
+import { isClaudeAccountPossiblyHeld } from '../claude-accounts/live-pty-gate'
 import {
   isOauthTokenExpiring,
   refreshClaudeOauthCredentials
@@ -49,9 +49,9 @@ export async function fetchInactiveClaudeAccountUsage(
   }
 
   let token = parseClaudeOAuthCredentialsJson(credentialsJson, 'credentials-file').token
-  // Why: a tab-pinned claude owns this dir's single-use refresh token; it keeps the file fresh, so re-read next poll.
-  const heldByPinnedPty = isClaudeAccountHeldByPinnedPty(account.id)
-  if (!heldByPinnedPty && isOauthTokenExpiring(credentialsJson)) {
+  // Why: a live claude holding this account's single-use refresh token keeps the file fresh itself, so re-read next poll.
+  const heldByLiveClaude = isClaudeAccountPossiblyHeld(account.id)
+  if (!heldByLiveClaude && isOauthTokenExpiring(credentialsJson)) {
     const refreshed = await refreshClaudeOauthCredentials(credentialsJson)
     if (options.signal?.aborted) {
       return abortedClaudeRateLimitResult()
@@ -78,7 +78,7 @@ export async function fetchInactiveClaudeAccountUsage(
     !canSupplementClaudeOAuthUsage({
       oauthLimits,
       authPreparation: undefined,
-      allowUsagePanelSupplement: options.allowUsagePanelSupplement === true && !heldByPinnedPty
+      allowUsagePanelSupplement: options.allowUsagePanelSupplement === true && !heldByLiveClaude
     })
   ) {
     return oauthLimits

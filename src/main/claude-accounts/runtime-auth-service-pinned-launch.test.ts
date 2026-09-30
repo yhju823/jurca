@@ -97,6 +97,20 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     expect(isClaudeAuthSwitchInProgress()).toBe(false)
   })
 
+  // Regression: a tab pinned to the default account ran from its managed dir while unpinned
+  // terminals used the runtime copy, so two live CLIs held the same single-use refresh token.
+  it('launches a tab pinned to the default account from the shared runtime dir', async () => {
+    const { service } = await createPinnedFixture()
+
+    const pinned = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: 'account-a' })
+    const unpinned = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: null })
+
+    expect(pinned.configDir).toBe(unpinned.configDir)
+    expect(pinned.configDir).toBe(expectedRuntimeConfigDir())
+    expect(pinned.pinnedAccountId).toBe('account-a')
+    expect(pinned.provenance).toBe('managed:account-a')
+  })
+
   it('keeps an unpinned launch on the shared runtime dir', async () => {
     const { service } = await createPinnedFixture()
 

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type {
   RuntimeCreateAgentSessionRequest,
   RuntimeCreateAgentSessionResult
@@ -226,6 +228,46 @@ describe('agent-session create operation ledger', () => {
         startupCommandDelivery: 'shell-ready'
       })
     )
+  })
+
+  it('pins a managed-account Claude handoff PTY to that account, and a default handoff to none', async () => {
+    const managedHome = join(tmpdir(), 'orca-handoff-managed', 'account-1')
+    const runtime = new OrcaRuntimeService({
+      getSettings: () => ({
+        disabledTuiAgents: [],
+        agentCmdOverrides: {},
+        agentDefaultArgs: {},
+        agentDefaultEnv: {},
+        activeClaudeManagedAccountId: null,
+        claudeManagedAccounts: [{ id: 'account-1', managedAuthPath: managedHome }]
+      })
+    } as never)
+    Object.assign(runtime, {
+      resolveTerminalWorkspaceLaunchScope: vi.fn(async () => ({
+        id: 'worktree-1',
+        path: '/tmp/worktree-1',
+        connectionId: null
+      })),
+      markLocalWorkspaceTrustedForAgent: vi.fn()
+    })
+    const createTerminal = vi.spyOn(runtime, 'createTerminal').mockResolvedValue(terminal())
+    const handoff = (providerRoot: string) =>
+      runtime.ensureAgentSession(
+        {
+          kind: 'explicit',
+          worktree: 'id:worktree-1',
+          agent: 'claude',
+          providerSession: { key: 'session_id', id: 'provider-session-1' }
+        },
+        {},
+        { spawnToken: 'token', providerRoot, sessionId: 'structured-1' }
+      )
+
+    await handoff(managedHome)
+    await handoff(join(tmpdir(), 'orca-handoff-default', '.claude'))
+
+    expect(createTerminal.mock.calls[0][1]).toMatchObject({ claudeAccountId: 'account-1' })
+    expect(createTerminal.mock.calls[1][1]).not.toHaveProperty('claudeAccountId')
   })
 
   it('selects nested SSH legacy fallback before reading a Pi transcript path locally', async () => {

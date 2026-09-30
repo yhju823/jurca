@@ -110,6 +110,21 @@ describe('useOwnerlessSendRecovery', () => {
     await waitFor(() => expect(result.current.recovery.error).toBeNull())
   })
 
+  it('retries a repeated refusal after a re-acquire that resolved without restarting', async () => {
+    mocks.call
+      .mockResolvedValueOnce(refused('agent_session_ownership_unknown'))
+      .mockResolvedValueOnce(refused('agent_session_ownership_unknown'))
+    const reacquireSession = vi.fn(async () => {})
+    const { result } = renderHook(() => useSendWithRecovery(1, reacquireSession))
+
+    act(() => expect(result.current.outbox.send('hello')).toBe(true))
+    await waitFor(() => expect(reacquireSession).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+
+    act(() => result.current.outbox.retry(result.current.outbox.outbox[0]!.clientMessageId))
+    await waitFor(() => expect(reacquireSession).toHaveBeenCalledTimes(2))
+  })
+
   it('leaves other refusals alone', async () => {
     mocks.call.mockResolvedValueOnce(refused('agent_session_checkpoint_stale'))
     const reacquireSession = vi.fn(async () => {})

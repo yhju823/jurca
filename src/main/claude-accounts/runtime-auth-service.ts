@@ -29,6 +29,16 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
     options: ClaudeLaunchOptions = {}
   ): Promise<ClaudeRuntimeAuthPreparation> {
     const effectiveTarget = target ?? this.getDefaultAccountSelectionTarget()
+    if (
+      options.pinnedAccountId &&
+      this.isHostDefaultAccount(effectiveTarget, options.pinnedAccountId)
+    ) {
+      // Why: the default account's token lives in the shared runtime dir; a tab on its managed dir too would hold a second copy.
+      await this.syncForCurrentSelection(effectiveTarget)
+      if (this.lastSyncedAccountId === options.pinnedAccountId) {
+        return { ...this.getPreparation(effectiveTarget), pinnedAccountId: options.pinnedAccountId }
+      }
+    }
     const pinned = options.pinnedAccountId
       ? await this.preparePinnedLaunch(effectiveTarget, options.pinnedAccountId)
       : null
@@ -38,6 +48,15 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
     await this.syncForCurrentSelection(effectiveTarget)
     const preparation = this.getPreparation(effectiveTarget)
     return pinned ? { ...preparation, pinnedFallback: pinned.fallback } : preparation
+  }
+
+  private isHostDefaultAccount(target: ClaudeAccountSelectionTarget, accountId: string): boolean {
+    const normalized = normalizeClaudeAccountSelectionTarget(this.resolveWslDefaultTarget(target))
+    return (
+      process.platform !== 'darwin' &&
+      normalized.runtime === 'host' &&
+      getSelectedClaudeAccountIdForTarget(this.store.getSettings(), normalized) === accountId
+    )
   }
 
   /** The account's own managed dir when a pinned host launch can use it; null on any pinned-launch fallback. */

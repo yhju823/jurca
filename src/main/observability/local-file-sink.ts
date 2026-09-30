@@ -125,7 +125,12 @@ export function createLocalFileSink(opts: LocalFileSinkOptions): LocalFileSink {
       }
     }
     // The post-cascade slot is empty; reopen the base file fresh.
-    fd = openAppend(filePath)
+    try {
+      fd = openAppend(filePath)
+    } catch {
+      // Why: disk full / Windows lock must not throw from push or the flush timer; the next write reopens.
+      fd = -1
+    }
     currentBytes = 0
   }
 

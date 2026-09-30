@@ -9,7 +9,11 @@ import {
   setPlatform
 } from './claude-fetcher-test-harness'
 import { fetchViaPty } from './claude-pty'
-import { markClaudePtyExited, markClaudePtySpawned } from '../claude-accounts/live-pty-gate'
+import {
+  markClaudePtyExited,
+  markClaudePtySpawned,
+  noteClaudeAccountLeavingDefault
+} from '../claude-accounts/live-pty-gate'
 import {
   deleteActiveClaudeKeychainCredentialsStrict,
   readManagedClaudeKeychainCredentials,
@@ -372,7 +376,7 @@ describe('fetchClaudeRateLimits', () => {
     expect(result.fableWeekly).toBeNull()
   })
 
-  it('refreshes and persists an expiring inactive account before fetching usage', async () => {
+  it('refreshes and persists an expiring inactive account before fetching usage, even while another account is pinned', async () => {
     setPlatform('linux')
     tempDir = mkdtempSync(join(tmpdir(), 'orca-claude-fetcher-'))
     appGetPathMock.mockReturnValue(tempDir)
@@ -407,10 +411,11 @@ describe('fetchClaudeRateLimits', () => {
       json: async () => ({ five_hour: { utilization: 12 }, seven_day: { utilization: 34 } })
     })
 
+    markClaudePtySpawned('other-account-pty', 'account-2')
     const result = await fetchManagedAccountUsage({
       id: 'account-1',
       managedAuthPath: ownedAuthPath
-    })
+    }).finally(() => markClaudePtyExited('other-account-pty'))
 
     expect(result.status).toBe('ok')
     // Rotated token persisted back to managed storage.
@@ -424,41 +429,49 @@ describe('fetchClaudeRateLimits', () => {
     expect(usageCall?.[1]?.headers?.Authorization).toBe('Bearer fresh-access')
   })
 
-  it('does not rotate the refresh token of an inactive account held by a pinned live PTY', async () => {
-    setPlatform('linux')
-    tempDir = mkdtempSync(join(tmpdir(), 'orca-claude-fetcher-'))
-    appGetPathMock.mockReturnValue(tempDir)
-    const ownedAuthPath = join(tempDir, 'claude-accounts', 'account-1', 'auth')
-    mkdirSync(ownedAuthPath, { recursive: true })
-    writeFileSync(join(ownedAuthPath, '.orca-managed-claude-auth'), 'account-1\n', 'utf-8')
-    const credentialsPath = join(ownedAuthPath, '.credentials.json')
-    const staleCredentials = JSON.stringify({
-      claudeAiOauth: {
-        accessToken: 'stale-access',
-        refreshToken: 'stale-refresh',
-        expiresAt: Date.now() - 60_000
+  // Why: an unpinned PTY launched while this account was the default still holds its runtime-dir token.
+  it.each([
+    ['a pinned', 'account-1'],
+    ['an unpinned (launched under it as default)', undefined]
+  ])(
+    'does not rotate the refresh token of an inactive account while %s live PTY runs',
+    async (_label, pinnedAccountId) => {
+      setPlatform('linux')
+      tempDir = mkdtempSync(join(tmpdir(), 'orca-claude-fetcher-'))
+      appGetPathMock.mockReturnValue(tempDir)
+      const ownedAuthPath = join(tempDir, 'claude-accounts', 'account-1', 'auth')
+      mkdirSync(ownedAuthPath, { recursive: true })
+      writeFileSync(join(ownedAuthPath, '.orca-managed-claude-auth'), 'account-1\n', 'utf-8')
+      const credentialsPath = join(ownedAuthPath, '.credentials.json')
+      const staleCredentials = JSON.stringify({
+        claudeAiOauth: {
+          accessToken: 'stale-access',
+          refreshToken: 'stale-refresh',
+          expiresAt: Date.now() - 60_000
+        }
+      })
+      writeFileSync(credentialsPath, staleCredentials, 'utf-8')
+      netFetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({ five_hour: { utilization: 12 }, seven_day: { utilization: 34 } })
+      })
+
+      markClaudePtySpawned('pinned-pty', pinnedAccountId)
+      noteClaudeAccountLeavingDefault('account-1')
+      try {
+        await fetchManagedAccountUsage(
+          { id: 'account-1', managedAuthPath: ownedAuthPath },
+          { allowUsagePanelSupplement: true }
+        )
+      } finally {
+        markClaudePtyExited('pinned-pty')
       }
-    })
-    writeFileSync(credentialsPath, staleCredentials, 'utf-8')
-    netFetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({ five_hour: { utilization: 12 }, seven_day: { utilization: 34 } })
-    })
 
-    markClaudePtySpawned('pinned-pty', 'account-1')
-    try {
-      await fetchManagedAccountUsage(
-        { id: 'account-1', managedAuthPath: ownedAuthPath },
-        { allowUsagePanelSupplement: true }
+      expect(netFetchMock.mock.calls.some(([url]) => String(url).includes('/oauth/token'))).toBe(
+        false
       )
-    } finally {
-      markClaudePtyExited('pinned-pty')
+      expect(readFileSync(credentialsPath, 'utf-8')).toBe(staleCredentials)
+      expect(fetchViaPty).not.toHaveBeenCalled()
     }
-
-    expect(netFetchMock.mock.calls.some(([url]) => String(url).includes('/oauth/token'))).toBe(
-      false
-    )
-    expect(readFileSync(credentialsPath, 'utf-8')).toBe(staleCredentials)
-    expect(fetchViaPty).not.toHaveBeenCalled()
-  })
+  )
 })

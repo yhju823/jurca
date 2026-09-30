@@ -89,6 +89,44 @@ describe('Claude TUI resume launch', () => {
     expect(launch.env.CLAUDE_CODE_SESSION_ID).toBeUndefined()
   })
 
+  // Regression: resuming the default account's chat as a TUI from its managed dir held a second
+  // live copy of the single-use refresh token unpinned terminals use from ~/.claude.
+  it.skipIf(process.platform === 'darwin')(
+    'resumes the default account from the runtime dir and any other from its managed dir',
+    async () => {
+      const account = (id: string) => ({
+        id,
+        email: `${id}@example.com`,
+        managedAuthPath: `/accounts/${id}`,
+        managedAuthRuntime: 'host' as const,
+        authMethod: 'subscription-oauth' as const,
+        createdAt: 0,
+        updatedAt: 0,
+        lastAuthenticatedAt: 0
+      })
+      let defaultId = 'claude-one'
+      const build = createClaudeTuiResumeLaunchBuilder({
+        resolveWorkspacePath: async (workspaceId) => `/workspaces/${workspaceId}`,
+        resolveCommand: () => '/usr/local/bin/claude',
+        resolveAuthPolicy: () => ({ stripAuthEnv: true }),
+        inheritedEnv: {},
+        readManagedAccountGate: () => ({
+          claudeManagedAccounts: [account('claude-one'), account('claude-two')],
+          activeClaudeManagedAccountId: defaultId,
+          activeClaudeManagedAccountIdsByRuntime: { host: defaultId, wsl: {} }
+        }),
+        linkManagedProjects: () => true
+      })
+
+      const asDefault = await build({ record: record(), spawnToken: 'token-1' })
+      expect(asDefault.env).not.toHaveProperty('CLAUDE_CONFIG_DIR')
+
+      defaultId = 'claude-two'
+      const asOther = await build({ record: record(), spawnToken: 'token-2' })
+      expect(asOther.env.CLAUDE_CONFIG_DIR).toBe('/accounts/claude-one')
+    }
+  )
+
   it('pairs the resumed Claude CLI with its sibling Node runtime', async () => {
     const root = mkdtempSync(join(tmpdir(), 'orca-claude-resume-'))
     const binDir = join(root, 'bin')

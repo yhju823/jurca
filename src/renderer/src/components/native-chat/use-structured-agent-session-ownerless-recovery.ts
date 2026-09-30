@@ -6,7 +6,7 @@ import { translate } from '@/i18n/i18n'
  * resumes the session. The re-send needs nothing here: the resumed session publishes a new fence,
  * which requeues the blocked message under its own operation id.
  *
- * One attempt per message; a failed attempt clears itself so the user's Retry earns another.
+ * One in-flight attempt per message; a settled attempt clears itself so the user's Retry earns another.
  */
 export function useOwnerlessSendRecovery(sessionId: string, reacquireSession: () => Promise<void>) {
   const attemptedIdRef = useRef<string | null>(null)
@@ -21,7 +21,11 @@ export function useOwnerlessSendRecovery(sessionId: string, reacquireSession: ()
       }
       attemptedIdRef.current = clientMessageId
       reacquireSession().then(
-        () => setFailure(null),
+        () => {
+          // Why: re-acquire can resolve without restarting (host already holds a child), so a later refusal must retry.
+          attemptedIdRef.current = null
+          setFailure(null)
+        },
         (caught: unknown) => {
           attemptedIdRef.current = null
           setFailure({

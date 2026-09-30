@@ -6,11 +6,13 @@ import {
   endClaudeAuthSwitch,
   hasLiveClaudePtys,
   isClaudeAccountHeldByPinnedPty,
+  isClaudeAccountPossiblyHeld,
   isClaudeAuthSwitchInProgress,
   markClaudePtyExited,
   markClaudePtySpawned,
   markClaudeStructuredChildExited,
   markClaudeStructuredChildSpawned,
+  noteClaudeAccountLeavingDefault,
   onLiveClaudePtysDrained,
   seedLiveClaudePtysFromPersistence
 } from './live-pty-gate'
@@ -20,6 +22,7 @@ describe('Claude live PTY gate', () => {
     markClaudePtyExited('live-claude-pty')
     markClaudePtyExited('seeded-pty-1')
     markClaudePtyExited('seeded-pty-2')
+    markClaudePtyExited('pinned-pty')
     confirmSeededClaudeLivePtys([])
     attachClaudeLivePtyPersistence(null)
     endClaudeAuthSwitch()
@@ -53,6 +56,38 @@ describe('Claude live PTY gate', () => {
 
     markClaudePtyExited('live-claude-pty')
     expect(isClaudeAccountHeldByPinnedPty('account-b')).toBe(false)
+  })
+
+  it('does not treat an account as held because another account has a pinned PTY', () => {
+    markClaudePtySpawned('pinned-pty', 'account-b')
+    noteClaudeAccountLeavingDefault('account-a')
+
+    expect(isClaudeAccountPossiblyHeld('account-a')).toBe(false)
+    expect(isClaudeAccountPossiblyHeld('account-b')).toBe(true)
+  })
+
+  it('holds a default switched away from while unpinned PTYs are live, until they drain', () => {
+    markClaudePtySpawned('pinned-pty', 'account-b')
+    markClaudePtySpawned('live-claude-pty')
+    noteClaudeAccountLeavingDefault('account-a')
+
+    expect(isClaudeAccountPossiblyHeld('account-a')).toBe(true)
+    expect(isClaudeAccountPossiblyHeld('account-c')).toBe(false)
+
+    markClaudePtyExited('live-claude-pty')
+
+    expect(isClaudeAccountPossiblyHeld('account-a')).toBe(false)
+  })
+
+  it('treats every account as held while restart-surviving PTYs of unknown pin are live', () => {
+    seedLiveClaudePtysFromPersistence(['seeded-pty-1', 'seeded-pty-2'])
+    expect(isClaudeAccountPossiblyHeld('account-a')).toBe(true)
+
+    confirmSeededClaudeLivePtys(['seeded-pty-1'])
+    expect(isClaudeAccountPossiblyHeld('account-a')).toBe(true)
+
+    markClaudePtyExited('seeded-pty-1')
+    expect(isClaudeAccountPossiblyHeld('account-a')).toBe(false)
   })
 
   it('still rejects overlapping account switches', () => {

@@ -840,6 +840,13 @@ describe('wrapRuntimeHomeHookCommand', () => {
     expect(result.status, result.stderr.toString()).toBe(7)
   })
 
+  // Why: outside an Orca pane the Windows wrapper exits without draining (#11549); these cover the in-pane path.
+  const ORCA_PANE_ENV = {
+    ORCA_AGENT_HOOK_PORT: '1',
+    ORCA_AGENT_HOOK_TOKEN: 't',
+    ORCA_PANE_KEY: 'p'
+  }
+
   it('drains stdin when HOME is unavailable', () => {
     const command = `unset HOME; ${wrapRuntimeHomeHookCommand('claude-hook')}`
     const shell =
@@ -847,6 +854,7 @@ describe('wrapRuntimeHomeHookCommand', () => {
         ? join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Git', 'bin', 'bash.exe')
         : '/bin/sh'
     const result = spawnSync(shell, ['-c', command], {
+      env: { ...process.env, ...ORCA_PANE_ENV },
       input: Buffer.alloc(1_000_000, 'x')
     })
 
@@ -863,7 +871,7 @@ describe('wrapRuntimeHomeHookCommand', () => {
       shell,
       ['-c', wrapRuntimeHomeHookCommand('missing-orca-hook', { neutralJsonWhenMissing: true })],
       {
-        env: { ...process.env, HOME: tmpDir.replaceAll('\\', '/') },
+        env: { ...process.env, ...ORCA_PANE_ENV, HOME: tmpDir.replaceAll('\\', '/') },
         input: Buffer.alloc(1_000_000, 'x')
       }
     )

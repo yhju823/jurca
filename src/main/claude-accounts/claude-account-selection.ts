@@ -5,7 +5,15 @@ import type {
 } from '../../shared/managed-account-types'
 import type { Store } from '../persistence'
 import type { RateLimitService } from '../rate-limits/service'
-import { beginClaudeAuthSwitch, endClaudeAuthSwitch } from './live-pty-gate'
+import { activeStructuredAgentSessionTurnId } from '../../shared/structured-agent-session-projection'
+import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/structured-agent-session-registry'
+import { findClaudeManagedAccountIdByHome } from '../native-chat/claude-structured-managed-account-support'
+import {
+  beginClaudeAuthSwitch,
+  endClaudeAuthSwitch,
+  isClaudeAccountHeldByPinnedPty,
+  noteClaudeAccountLeavingDefault
+} from './live-pty-gate'
 import type { ClaudeRuntimeAuthService } from './runtime-auth-service'
 import {
   getClaudeSelectionTargetForAccount,
@@ -99,19 +107,76 @@ export class ClaudeAccountSelection {
       accountId,
       effectiveTarget
     )
-    this.store.updateSettings({
-      activeClaudeManagedAccountId:
-        effectiveTarget?.runtime === 'wsl' ? nextSelection.host : accountId,
-      activeClaudeManagedAccountIdsByRuntime: nextSelection
-    })
+    let settingsUpdated = false
     try {
-      await this.syncRuntimeAuth(effectiveTarget)
+      // One switch window: a chat released here re-acquires only after the new default is synced.
+      await this.syncRuntimeAuth(effectiveTarget, async () => {
+        await this.releaseDuplicateTokenHolders(outgoingAccountId, accountId, effectiveTarget)
+        if (outgoingAccountId && outgoingAccountId !== accountId) {
+          noteClaudeAccountLeavingDefault(outgoingAccountId)
+        }
+        this.store.updateSettings({
+          activeClaudeManagedAccountId:
+            effectiveTarget?.runtime === 'wsl' ? nextSelection.host : accountId,
+          activeClaudeManagedAccountIdsByRuntime: nextSelection
+        })
+        settingsUpdated = true
+        await this.runtimeAuth.syncForCurrentSelection(effectiveTarget)
+      })
       await this.rateLimits.refreshForClaudeAccountChange(outgoingAccountId, effectiveTarget)
       return this.snapshot()
     } catch (error) {
-      this.restoreSettings(previousSettings)
-      await this.runtimeAuth.forceMaterializeCurrentSelectionForRollback()
+      if (settingsUpdated) {
+        this.restoreSettings(previousSettings)
+        await this.runtimeAuth.forceMaterializeCurrentSelectionForRollback()
+      }
       throw error
+    }
+  }
+
+  /**
+   * An account-bound chat or tab runs from ~/.claude while its account is the default and from its
+   * managed dir otherwise, so moving the default would leave the outgoing account's holders on a
+   * runtime copy that is about to change and the incoming account's on a second copy of its token.
+   * Idle chats are released and re-acquire on the right dir; anything still live refuses the switch.
+   */
+  private async releaseDuplicateTokenHolders(
+    outgoingAccountId: string | null,
+    incomingAccountId: string | null,
+    target?: ClaudeAccountSelectionTarget
+  ): Promise<void> {
+    if (
+      process.platform === 'darwin' ||
+      outgoingAccountId === incomingAccountId ||
+      normalizeClaudeAccountSelectionTarget(target ?? { runtime: 'host' }).runtime !== 'host'
+    ) {
+      return
+    }
+    const accountIds = [outgoingAccountId, incomingAccountId].filter(
+      (id): id is string => id !== null
+    )
+    const accounts = this.store.getSettings().claudeManagedAccounts
+    const host = getStructuredAgentSessionHost()
+    for (const tab of host?.listSessionTabs() ?? []) {
+      const record = tab.agent === 'claude' ? host!.deps.store.getRecord(tab.sessionId) : null
+      const accountId = record
+        ? findClaudeManagedAccountIdByHome(accounts, record.accountHome.path)
+        : null
+      if (
+        accountId &&
+        accountIds.includes(accountId) &&
+        activeStructuredAgentSessionTurnId(host!.journalSnapshot(tab.sessionId).items) === null
+      ) {
+        await host!.close(tab.sessionId)
+      }
+    }
+    const held = accounts.filter(
+      (account) => accountIds.includes(account.id) && isClaudeAccountHeldByPinnedPty(account.id)
+    )
+    if (held.length > 0) {
+      throw new Error(
+        `Close the running Claude chats and terminal tabs using ${held.map((account) => account.email).join(', ')} before switching the default account.`
+      )
     }
   }
 

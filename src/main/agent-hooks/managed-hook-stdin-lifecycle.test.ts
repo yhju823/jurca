@@ -27,7 +27,8 @@ afterEach(() => {
   } else {
     process.env.ORCA_USER_DATA_PATH = previousUserDataPath
   }
-  rmSync(isolatedUserDataDir, { recursive: true, force: true })
+  // Why: on Windows the trust-grant codex app-server can hold its CODEX_HOME briefly after exit.
+  rmSync(isolatedUserDataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 const { homedirMock } = vi.hoisted(() => ({
