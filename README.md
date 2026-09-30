@@ -35,8 +35,9 @@
 ### 설치 파일 바로 받기
 
 - **[최신 Windows 설치 파일 다운로드 (.exe)](https://github.com/yhju823/jurca/releases/latest/download/Jurca-windows-setup.exe)**
-- 기존에 Orca(오르카)가 설치돼 있어도 상관없습니다 — Jurca는 앱 이름·설치 경로·CLI(`jurca`)·데몬 폴더가 전부 분리돼 있어 같이 설치해 동시에 실행할 수 있습니다.
-- 전체 릴리스 목록: [Releases](https://github.com/yhju823/jurca/releases)
+- 기존에 Orca(오르카)가 설치돼 있어도 같이 설치할 수 있습니다 — 앱 이름·설치 경로·CLI(`jurca`)·데몬 폴더가 분리돼 있습니다.
+- **Orca와 Jurca를 동시에 실행하지 마세요.** 둘 다 `~/.claude` 로그인을 쓰면 Claude refresh 토큰(1회용)을 서로 소모해 한쪽이 로그아웃됩니다. 같은 계정을 양쪽에서 쓰려면 각 앱에서 따로 로그인하세요.
+- 전체 릴리스 목록: [Releases](https://github.com/yhju823/jurca/releases) (릴리스는 수동 게시 — 최신 코드를 바로 쓰려면 아래 `reinstall:win`으로 직접 빌드·설치, 산출물은 `dist/Jurca-windows-setup.exe`)
 
 ### 개발 중 재설치 (Windows)
 
