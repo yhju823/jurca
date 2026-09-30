@@ -66,6 +66,20 @@ describe('provider frame classification catalog', () => {
     ).toBe('error-surface')
   })
 
+  it('does not turn Claude init dependency statuses into a chat error', () => {
+    const init = {
+      type: 'system',
+      subtype: 'init',
+      mcp_servers: [
+        { name: 'calendar', status: 'failed' },
+        { name: 'drive', status: 'needs-auth' }
+      ]
+    }
+
+    expect(classifyProviderFrame('claude', 'message:system:init', init)).toBe('status-chrome')
+    expect(unhandledProviderFrameJournalItem('claude', 'message:system:init', init)).toBeNull()
+  })
+
   it('keeps command queue bookkeeping off the transcript without hiding a failed one', () => {
     expect(
       classifyProviderFrame('claude', 'message:command_lifecycle', {

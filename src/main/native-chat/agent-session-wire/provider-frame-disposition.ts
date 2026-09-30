@@ -252,6 +252,10 @@ export function classifyProviderFrame(
   kind: string,
   payload: unknown
 ): ProviderFrameClassification {
+  // Init lists dependency statuses; a failed MCP server is not a failed chat session.
+  if (provider === 'claude' && kind === 'message:system:init') {
+    return 'status-chrome'
+  }
   // Payload failure inspection outranks the name-shape heuristic below: an
   // unknown frame that reports an error must reach the user even when its
   // method name happens to look like a stream delta.

@@ -13,6 +13,11 @@ const OAUTH_CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e'
 // CLI uses the same 5-minute skew for its own refresh decision.
 const OAUTH_EXPIRY_BUFFER_MS = 5 * 60 * 1000
 const REFRESH_TIMEOUT_MS = 10_000
+// Why: usage polls and runtime-auth sync all refresh the same single-use token; share one request and back off after a rejection instead of hammering the endpoint into 429s.
+const THROTTLED_COOLDOWN_MS = 60_000
+const REJECTED_COOLDOWN_MS = 10 * 60_000
+const inFlightRefreshes = new Map<string, Promise<string | null>>()
+const refreshCooldownUntil = new Map<string, number>()
 
 type ClaudeOauthBlob = {
   accessToken?: unknown
@@ -126,10 +131,25 @@ export async function refreshClaudeOauthCredentials(
   now: number = Date.now()
 ): Promise<string | null> {
   const refreshToken = readRefreshToken(credentialsJson)
-  if (!refreshToken) {
+  if (!refreshToken || (refreshCooldownUntil.get(refreshToken) ?? 0) > now) {
     return null
   }
+  const pending = inFlightRefreshes.get(refreshToken)
+  if (pending) {
+    return pending
+  }
+  const request = requestRefreshedCredentials(credentialsJson, refreshToken, now).finally(() => {
+    inFlightRefreshes.delete(refreshToken)
+  })
+  inFlightRefreshes.set(refreshToken, request)
+  return request
+}
 
+async function requestRefreshedCredentials(
+  credentialsJson: string,
+  refreshToken: string,
+  now: number
+): Promise<string | null> {
   await ensureElectronProxyFromEnvironment({
     proxySession: session.defaultSession,
     probeUrl: OAUTH_TOKEN_URL
@@ -156,6 +176,11 @@ export async function refreshClaudeOauthCredentials(
       // Callers keep the existing credentials on null — a transient 429 just
       // means the still-valid token is reused until the next attempt.
       console.warn(`[claude-oauth-refresh] token endpoint returned ${res.status}`)
+      refreshCooldownUntil.set(
+        refreshToken,
+        now +
+          (res.status === 429 || res.status >= 500 ? THROTTLED_COOLDOWN_MS : REJECTED_COOLDOWN_MS)
+      )
       return null
     }
     const data = (await res.json()) as TokenEndpointResponse

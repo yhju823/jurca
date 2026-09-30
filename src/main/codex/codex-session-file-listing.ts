@@ -114,7 +114,10 @@ async function* listCodexSessionFilesIncrementally(
       }
     } catch (error) {
       await onDirectoryError?.(currentDirectory, error)
-      console.warn('[codex-session-bridge] Failed to list system Codex sessions:', error)
+      // Why: a directory vanishing mid-walk (e.g. today's empty date folder) is a benign race.
+      if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        console.warn('[codex-session-bridge] Failed to list system Codex sessions:', error)
+      }
     }
   }
 }

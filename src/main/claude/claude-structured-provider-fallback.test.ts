@@ -20,6 +20,7 @@ const IDENTITY: AgentSessionJournalIdentity = {
 }
 
 let root = ''
+let openJournal: Awaited<ReturnType<typeof openAgentSessionJournal>> | null = null
 
 function message(
   role: 'assistant' | 'user',
@@ -43,6 +44,9 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  // Windows can't unlink the open SQLite WAL file.
+  await openJournal?.close()
+  openJournal = null
   await rm(root, { recursive: true, force: true })
 })
 
@@ -64,7 +68,8 @@ describe('Claude provider fallback', () => {
         type: 'system',
         subtype: 'init',
         session_id: 'provider-1',
-        uuid: 'init-1'
+        uuid: 'init-1',
+        mcp_servers: [{ name: 'calendar', status: 'failed' }]
       }
     }
 
@@ -79,6 +84,7 @@ describe('Claude provider fallback', () => {
       now: () => 1_700_000_000_000,
       mintEpoch: () => 'epoch-1'
     })
+    openJournal = journal
     const deferred = createDeferredStructuredAgentSessionEventSink()
     deferred.bind({
       journal,

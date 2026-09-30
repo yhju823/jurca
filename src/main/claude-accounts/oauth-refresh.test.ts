@@ -179,6 +179,31 @@ describe('refreshClaudeOauthCredentials', () => {
     warn.mockRestore()
   })
 
+  it('shares one request between concurrent refreshes of the same token', async () => {
+    netFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ access_token: 'fresh-access', refresh_token: 'fresh-refresh' })
+    })
+    const creds = credentials({ refreshToken: 'shared-refresh' })
+    const [a, b] = await Promise.all([
+      refreshClaudeOauthCredentials(creds, NOW),
+      refreshClaudeOauthCredentials(creds, NOW)
+    ])
+    expect(netFetchMock).toHaveBeenCalledTimes(1)
+    expect(a).toBe(b)
+  })
+
+  it('backs off after a throttled response instead of retrying immediately', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    netFetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) })
+    const creds = credentials({ refreshToken: 'throttled-refresh' })
+    await refreshClaudeOauthCredentials(creds, NOW)
+    await refreshClaudeOauthCredentials(creds, NOW + 1_000)
+    expect(netFetchMock).toHaveBeenCalledTimes(1)
+    await refreshClaudeOauthCredentials(creds, NOW + 61_000)
+    expect(netFetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('returns null when the request throws (never rejects)', async () => {
     netFetchMock.mockRejectedValue(new Error('network down'))
     await expect(refreshClaudeOauthCredentials(credentials(), NOW)).resolves.toBeNull()

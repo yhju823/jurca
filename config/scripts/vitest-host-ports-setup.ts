@@ -18,6 +18,11 @@ import { setSecretStore } from '../../src/shared/secret-store'
 // leaves thousands of directories behind.
 const userData = mkdtempSync(join(tmpdir(), 'orca-vitest-userdata-'))
 
+// Why: vitest launched from an Orca-managed agent inherits the real account home; auth tests then write fixture credentials into it.
+for (const key of ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR', 'CODEX_HOME']) {
+  delete process.env[key]
+}
+
 afterAll(() => {
   rmSync(userData, { recursive: true, force: true })
 })
