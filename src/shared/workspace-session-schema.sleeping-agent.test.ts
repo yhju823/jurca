@@ -427,6 +427,42 @@ describe('parseWorkspaceSession sleeping agents', () => {
     }
   })
 
+  it('preserves the sleeping agent Claude account pin and tolerates records without it', () => {
+    const base = {
+      paneKey: 'tab1:pane-1',
+      tabId: 'tab1',
+      worktreeId: 'wt',
+      agent: 'claude',
+      providerSession: { key: 'session_id', id: 'claude-session' },
+      prompt: 'continue',
+      state: 'waiting',
+      capturedAt: 10,
+      updatedAt: 9
+    }
+    const result = parseWorkspaceSession({
+      activeRepoId: null,
+      activeWorktreeId: null,
+      activeTabId: null,
+      tabsByWorktree: {},
+      terminalLayoutsByTabId: {},
+      sleepingAgentSessionsByPaneKey: {
+        'tab1:pane-1': { ...base, claudeAccountId: 'account-b' },
+        'tab1:pane-2': { ...base, paneKey: 'tab1:pane-2', claudeAccountId: 42 }
+      }
+    })
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.sleepingAgentSessionsByPaneKey?.['tab1:pane-1']?.claudeAccountId).toBe(
+        'account-b'
+      )
+      expect(
+        result.value.sleepingAgentSessionsByPaneKey?.['tab1:pane-2']?.claudeAccountId
+      ).toBeUndefined()
+      expect(result.value.sleepingAgentSessionsByPaneKey?.['tab1:pane-2']?.prompt).toBe('continue')
+    }
+  })
+
   it('preserves interrupted sleeping agent records across hydration', () => {
     const result = parseWorkspaceSession({
       activeRepoId: null,

@@ -135,7 +135,7 @@ function activeOrQueuedResumeClaimsProviderSession(
 }
 
 // Why: an interrupted turn is still resumable — `claude --resume` reopens the transcript at the
-// prompt — so discarding those records only stranded the session across wake and restart.
+// prompt — and a quit capture of a session blocked for 30+ min is too, so only non-quit rows go stale.
 function isInvalidWorktreeActivationRecord(record: SleepingAgentSessionRecord): boolean {
   if (isStructuredAgentSyntheticSleepingRecord(record)) {
     return true
@@ -144,7 +144,9 @@ function isInvalidWorktreeActivationRecord(record: SleepingAgentSessionRecord): 
     return true
   }
   return (
-    record.state !== 'done' && record.capturedAt - record.updatedAt > AGENT_STATUS_STALE_AFTER_MS
+    record.origin !== 'quit' &&
+    record.state !== 'done' &&
+    record.capturedAt - record.updatedAt > AGENT_STATUS_STALE_AFTER_MS
   )
 }
 

@@ -99,6 +99,7 @@ const sleepingAgentSessionRecordSchema = z
     connectionId: z.string().nullable().optional(),
     launchConfig: sleepingAgentLaunchConfigSchema.optional(),
     origin: z.enum(['worktree-sleep', 'quit', 'live']).optional(),
+    claudeAccountId: z.string().min(1).optional().catch(undefined),
     restoreOnTabOpenOnly: z.boolean().optional()
   })
   .refine(

@@ -111,8 +111,8 @@ describe('getDefaultSettings', () => {
     expect(getDefaultSettings('/tmp').experimentalEphemeralVms).toBe(false)
   })
 
-  it('keeps the agent dashboard popout disabled by default', () => {
-    expect(getDefaultSettings('/tmp').experimentalAgentDashboardPopout).toBeUndefined()
+  it('enables the agent dashboard popout by default', () => {
+    expect(getDefaultSettings('/tmp').experimentalAgentDashboardPopout).toBe(true)
     expect(getDefaultSettings('/tmp').experimentalAgentDashboardShowIdle).toBeUndefined()
   })
 

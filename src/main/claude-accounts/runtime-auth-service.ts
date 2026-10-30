@@ -5,6 +5,7 @@ import {
   type ClaudeAccountSelectionTarget
 } from './runtime-selection'
 import { ClaudeRuntimeAuthSync } from './runtime-auth/runtime-auth-sync'
+import { mirrorUserClaudeSettingsIntoConfigDir } from './claude-account-user-settings-mirror'
 import type {
   ClaudeLaunchOptions,
   ClaudePinnedLaunchFallback,
@@ -29,16 +30,6 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
     options: ClaudeLaunchOptions = {}
   ): Promise<ClaudeRuntimeAuthPreparation> {
     const effectiveTarget = target ?? this.getDefaultAccountSelectionTarget()
-    if (
-      options.pinnedAccountId &&
-      this.isHostDefaultAccount(effectiveTarget, options.pinnedAccountId)
-    ) {
-      // Why: the default account's token lives in the shared runtime dir; a tab on its managed dir too would hold a second copy.
-      await this.syncForCurrentSelection(effectiveTarget)
-      if (this.lastSyncedAccountId === options.pinnedAccountId) {
-        return { ...this.getPreparation(effectiveTarget), pinnedAccountId: options.pinnedAccountId }
-      }
-    }
     const pinned = options.pinnedAccountId
       ? await this.preparePinnedLaunch(effectiveTarget, options.pinnedAccountId)
       : null
@@ -47,16 +38,17 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
     }
     await this.syncForCurrentSelection(effectiveTarget)
     const preparation = this.getPreparation(effectiveTarget)
-    return pinned ? { ...preparation, pinnedFallback: pinned.fallback } : preparation
-  }
-
-  private isHostDefaultAccount(target: ClaudeAccountSelectionTarget, accountId: string): boolean {
-    const normalized = normalizeClaudeAccountSelectionTarget(this.resolveWslDefaultTarget(target))
-    return (
-      process.platform !== 'darwin' &&
-      normalized.runtime === 'host' &&
-      getSelectedClaudeAccountIdForTarget(this.store.getSettings(), normalized) === accountId
+    const selectedAccountId = getSelectedClaudeAccountIdForTarget(
+      this.store.getSettings(),
+      effectiveTarget
     )
+    const owned = selectedAccountId
+      ? await this.preparePinnedLaunch(effectiveTarget, selectedAccountId)
+      : null
+    if (owned && 'configDir' in owned) {
+      return pinned ? { ...owned, pinnedFallback: pinned.fallback } : owned
+    }
+    return pinned ? { ...preparation, pinnedFallback: pinned.fallback } : preparation
   }
 
   /** The account's own managed dir when a pinned host launch can use it; null on any pinned-launch fallback. */
@@ -94,6 +86,7 @@ export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
     ) {
       return { fallback: 'auth-unavailable' }
     }
+    await mirrorUserClaudeSettingsIntoConfigDir(managedAuthPath)
     return {
       configDir: managedAuthPath,
       runtime: 'host',

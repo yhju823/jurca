@@ -924,6 +924,23 @@ html.native-shell .app-layout {
   -webkit-app-region: drag;
 }
 
+/* Why: the usage strip is a drag surface; its controls must stay clickable. */
+.headquarters-usage-strip-drag
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    [role='button'],
+    [role='combobox'],
+    [role='switch'],
+    [role='tab'],
+    [tabindex]:not([tabindex='-1'])
+  ) {
+  -webkit-app-region: no-drag;
+}
+
 /* Why: Electron drag regions swallow renderer pointer events. While regular
    xterm owns focus, make the next top-chrome click observable so it can release
    terminal zoom ownership; after release these surfaces become draggable again. */

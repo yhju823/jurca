@@ -42,6 +42,7 @@ export function resolveClaudeAccountBadge(input: {
   pinnedAccountId: string | null | undefined
   activeAccountId: string | null | undefined
   launched?: ClaudeLaunchedAccount | null
+  hasSession?: boolean
 }): ClaudeAccountBadgeModel | null {
   const { accounts, activeAccountId, launched } = input
   if (!accounts || accounts.length < 2) {
@@ -52,7 +53,9 @@ export function resolveClaudeAccountBadge(input: {
       ? launched.accountId
       : null
     : input.pinnedAccountId
-  const accountId = launched?.accountId || pinnedAccountId || activeAccountId || null
+  // Why: a pin is durable and honored by the spawn; only the active-account fallback is unsafe for a running session.
+  const accountId =
+    launched?.accountId || pinnedAccountId || (input.hasSession ? null : activeAccountId) || null
   if (!accountId) {
     return null
   }
@@ -74,13 +77,17 @@ export function ClaudeAccountTabBadge({
   const pinnedAccountId = useAppStore(
     (s) => findTabAndWorktree(s.unifiedTabsByWorktree, unifiedTabId)?.tab.claudeAccountId
   )
-  const ptyLaunched = useAppStore((s) =>
-    findClaudeLaunchedAccount(
+  const isStructuredTab = useAppStore(
+    (s) =>
+      findTabAndWorktree(s.unifiedTabsByWorktree, unifiedTabId)?.tab.contentType === 'agent-session'
+  )
+  const ptyIds = useAppStore(
+    (s) =>
       s.ptyIdsByTabId?.[
         findTabAndWorktree(s.unifiedTabsByWorktree, unifiedTabId)?.tab.entityId ?? ''
       ]
-    )
   )
+  const ptyLaunched = findClaudeLaunchedAccount(ptyIds)
   // Native chat tabs own no PTY; their frozen account comes from the session record instead.
   const structuredLaunched = useStructuredSessionClaudeAccount(unifiedTabId)
   const launched = ptyLaunched ?? structuredLaunched
@@ -89,7 +96,13 @@ export function ClaudeAccountTabBadge({
       s.settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
       s.settings?.activeClaudeManagedAccountId
   )
-  const badge = resolveClaudeAccountBadge({ accounts, pinnedAccountId, activeAccountId, launched })
+  const badge = resolveClaudeAccountBadge({
+    accounts,
+    pinnedAccountId,
+    activeAccountId,
+    launched,
+    hasSession: Boolean(ptyIds?.length) || isStructuredTab
+  })
   if (!badge) {
     return null
   }

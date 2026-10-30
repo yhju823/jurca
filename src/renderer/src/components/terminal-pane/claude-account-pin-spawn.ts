@@ -70,3 +70,26 @@ export async function resolveClaudeAccountPinForSpawn(args: {
   }
   return pinnedAccountId
 }
+
+/** Freezes an unpinned tab to the account it launched under, so a later default switch or restart cannot move it. */
+export async function persistLaunchedClaudeAccountOnTab(args: {
+  worktreeId?: string
+  tabId?: string
+  accountId: string
+  shellOverride?: string
+  projectRuntime?: ProjectExecutionRuntimeResolution
+}): Promise<void> {
+  if (!args.worktreeId || !args.tabId || isClaudePinUnsupportedRuntime(args)) {
+    return
+  }
+  // Why: lazy — a static store import here closes a cycle through the terminal slice's pty transport.
+  const state = (await import('@/store')).useAppStore.getState()
+  const tab = getCachedUnifiedTerminalTabForWorktree(
+    state.unifiedTabsByWorktree,
+    args.worktreeId,
+    args.tabId
+  )
+  if (tab && !tab.claudeAccountId) {
+    state.setTabClaudeAccount(tab.id, args.accountId)
+  }
+}

@@ -10,7 +10,7 @@ export type ClaudeRuntimeAuthPreparation = {
   stripAuthEnv: boolean
   managedRefreshDeferredByLivePty?: boolean
   provenance: string
-  /** Set when the launch runs on a tab-pinned account's own managed dir instead of the shared runtime dir. */
+  /** Account whose managed dir this launch owns, whether or not the tab requested a pin. */
   pinnedAccountId?: string
   /** Set when a requested pin could not be honored and the launch used the active account. */
   pinnedFallback?: ClaudePinnedLaunchFallback

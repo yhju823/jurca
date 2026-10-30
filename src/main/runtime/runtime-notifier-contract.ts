@@ -61,6 +61,7 @@ export type RuntimeNotifier = {
       surfaceOwner?: false
       tabId?: string
       leafId?: string
+      anchorTabId?: string
       splitFromLeafId?: string
       splitDirection?: 'horizontal' | 'vertical'
       splitTelemetrySource?: TerminalPaneSplitSource

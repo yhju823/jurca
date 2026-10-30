@@ -184,7 +184,7 @@ export async function startLocalWorker(args: {
         worktreeId: resolvedWorktree!.id,
         agent: agent as TuiAgent,
         launchPreferences: launch.preferences,
-        taskId: task.id,
+        placement: { task, taskTitle: params.taskTitle, coordinatorPane },
         effects
       })
       terminalHandle = terminal.handle

@@ -97,28 +97,26 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     expect(isClaudeAuthSwitchInProgress()).toBe(false)
   })
 
-  // Regression: a tab pinned to the default account ran from its managed dir while unpinned
-  // terminals used the runtime copy, so two live CLIs held the same single-use refresh token.
-  it('launches a tab pinned to the default account from the shared runtime dir', async () => {
+  it('launches pinned and unpinned tabs on the same account-owned dir', async () => {
     const { service } = await createPinnedFixture()
 
     const pinned = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: 'account-a' })
     const unpinned = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: null })
 
     expect(pinned.configDir).toBe(unpinned.configDir)
-    expect(pinned.configDir).toBe(expectedRuntimeConfigDir())
+    expect(pinned.configDir).not.toBe(expectedRuntimeConfigDir())
     expect(pinned.pinnedAccountId).toBe('account-a')
-    expect(pinned.provenance).toBe('managed:account-a')
+    expect(pinned.provenance).toBe('managed:account-a:pinned')
   })
 
-  it('keeps an unpinned launch on the shared runtime dir', async () => {
+  it('keeps an unpinned launch bound to the account selected at launch', async () => {
     const { service } = await createPinnedFixture()
 
     const preparation = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: null })
 
-    expect(preparation.configDir).toBe(expectedRuntimeConfigDir())
-    expect(preparation.pinnedAccountId).toBeUndefined()
-    expect(preparation.provenance).toBe('managed:account-a')
+    expect(preparation.configDir).not.toBe(expectedRuntimeConfigDir())
+    expect(preparation.pinnedAccountId).toBe('account-a')
+    expect(preparation.provenance).toBe('managed:account-a:pinned')
   })
 
   it('falls back to the active account when the pinned account no longer exists', async () => {
@@ -129,9 +127,9 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     })
 
     expect(preparation.pinnedFallback).toBe('account-missing')
-    expect(preparation.pinnedAccountId).toBeUndefined()
-    expect(preparation.configDir).toBe(expectedRuntimeConfigDir())
-    expect(preparation.provenance).toBe('managed:account-a')
+    expect(preparation.pinnedAccountId).toBe('account-a')
+    expect(preparation.configDir).not.toBe(expectedRuntimeConfigDir())
+    expect(preparation.provenance).toBe('managed:account-a:pinned')
   })
 
   it('falls back when the pinned account has no valid managed credentials', async () => {
@@ -143,7 +141,7 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     })
 
     expect(preparation.pinnedFallback).toBe('auth-unavailable')
-    expect(preparation.provenance).toBe('managed:account-a')
+    expect(preparation.provenance).toBe('managed:account-a:pinned')
   })
 
   it('falls back to the active account on macOS (keychain-scoped credentials)', async () => {

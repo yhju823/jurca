@@ -227,6 +227,8 @@ export function buildDefaultSettings(args: {
     experimentalPet: false,
     experimentalActivity: false,
     experimentalActivityDefaultedOffForAllUsers: true,
+    // Why: Jurca fork ships the agent dashboard on; persisted explicit false still wins on load.
+    experimentalAgentDashboardPopout: true,
     experimentalTerminalAttention: false,
     experimentalAgentHibernation: false,
     agentHibernationIdleMs: 30 * 60 * 1000,

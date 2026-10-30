@@ -13,8 +13,6 @@ import {
   testState
 } from './runtime-auth-service-test-harness'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 vi.mock('electron', () => createElectronMock())
 
@@ -121,7 +119,7 @@ describe('ClaudeAccountSelection.select with a live structured Claude child', ()
         runtimeAuth,
         async () => {}
       )
-      return { store, selection, authPathA }
+      return { store, selection, runtimeAuth, authPathA }
     }
 
     async function installChatHost(accountHome: string, turnActive: boolean) {
@@ -156,38 +154,62 @@ describe('ClaudeAccountSelection.select with a live structured Claude child', ()
       expect(store.getSettings().activeClaudeManagedAccountIdsByRuntime?.host).toBe('account-b')
     })
 
-    it('keeps a mid-turn chat running and refuses the switch instead', async () => {
+    it('keeps a mid-turn chat on its account while switching the default', async () => {
       const { store, selection, authPathA } = await createSelection()
       const host = await installChatHost(authPathA, true)
       const { markClaudeStructuredChildExited, markClaudeStructuredChildSpawned } =
         await import('./live-pty-gate')
       markClaudeStructuredChildSpawned('chat-1-child', 'account-a')
       try {
-        await expect(selection.select('account-b')).rejects.toThrow('a@example.com')
+        await selection.select('account-b')
       } finally {
         markClaudeStructuredChildExited('chat-1-child')
         host.clear()
       }
 
       expect(host.close).not.toHaveBeenCalled()
-      expect(store.getSettings().activeClaudeManagedAccountIdsByRuntime?.host).toBe('account-a')
+      expect(store.getSettings().activeClaudeManagedAccountIdsByRuntime?.host).toBe('account-b')
     })
 
-    it('refuses the switch while a tab pinned to the incoming account is live on its managed dir', async () => {
+    it('switches to an account whose tab is live on its own managed dir', async () => {
       const { store, selection } = await createSelection()
       const { markClaudePtyExited, markClaudePtySpawned } = await import('./live-pty-gate')
-      const runtimeCredentials = join(testState.fakeHomeDir, '.claude', '.credentials.json')
-      const before = readFileSync(runtimeCredentials, 'utf-8')
 
       markClaudePtySpawned('pty-1', 'account-b')
       try {
-        await expect(selection.select('account-b')).rejects.toThrow('b@example.com')
+        await selection.select('account-b')
       } finally {
         markClaudePtyExited('pty-1')
       }
 
-      expect(store.getSettings().activeClaudeManagedAccountIdsByRuntime?.host).toBe('account-a')
-      expect(readFileSync(runtimeCredentials, 'utf-8')).toBe(before)
+      expect(store.getSettings().activeClaudeManagedAccountIdsByRuntime?.host).toBe('account-b')
+    })
+
+    it('keeps an outgoing terminal on its launch account after the default changes', async () => {
+      const { store, selection, runtimeAuth, authPathA } = await createSelection()
+      const { markClaudePtyExited, markClaudePtySpawned } = await import('./live-pty-gate')
+      const launch = await runtimeAuth.prepareForClaudeLaunch()
+      expect(launch.configDir).toBe(authPathA)
+      markClaudePtySpawned('outgoing-pty', launch.pinnedAccountId)
+      try {
+        await selection.select('account-b')
+        expect(store.getSettings().activeClaudeManagedAccountId).toBe('account-b')
+        expect(launch.configDir).toBe(authPathA)
+      } finally {
+        markClaudePtyExited('outgoing-pty')
+      }
+    })
+
+    it('switches while a legacy terminal uses the shared auth dir', async () => {
+      const { store, selection } = await createSelection()
+      const { markClaudePtyExited, markClaudePtySpawned } = await import('./live-pty-gate')
+      markClaudePtySpawned('legacy-pty')
+      try {
+        await selection.select('account-b')
+        expect(store.getSettings().activeClaudeManagedAccountId).toBe('account-b')
+      } finally {
+        markClaudePtyExited('legacy-pty')
+      }
     })
   })
 })

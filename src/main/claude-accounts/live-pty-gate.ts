@@ -1,5 +1,5 @@
 const liveClaudePtyIds = new Set<string>()
-// Why: a tab-pinned claude refreshes the single-use OAuth token inside its account's own managed dir,
+// Why: an account-bound claude refreshes the single-use OAuth token inside its account's own managed dir,
 // so Orca's inactive-account refresh must know which accounts a live PTY holds. Not persisted: after a
 // restart a daemon-surviving pinned session is covered by restoredPtyIds.
 const pinnedAccountIdByPtyId = new Map<string, string>()

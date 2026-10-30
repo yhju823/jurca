@@ -14,6 +14,8 @@ vi.mock('sonner', () => ({ toast: { info: toastInfo } }))
 vi.mock('@/store', () => ({ useAppStore: { getState: () => storeState } }))
 
 import { isClaudeLaunchIntent, resolveClaudeAccountPinForSpawn } from './claude-account-pin-spawn'
+import { findClaudeLaunchedAccount } from './claude-launched-account'
+import { spawnIpcPty } from './ipc-pty-spawn-request'
 
 const WT = 'repo::/tmp/wt'
 
@@ -89,5 +91,29 @@ describe('isClaudeLaunchIntent', () => {
     expect(isClaudeLaunchIntent({ command: 'claude --resume abc' })).toBe(true)
     expect(isClaudeLaunchIntent({ command: 'codex' })).toBe(false)
     expect(isClaudeLaunchIntent({})).toBe(false)
+  })
+})
+
+it('records the account main actually used when a requested pin falls back', async () => {
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' })
+  storeState.settings = { claudeManagedAccounts: [{ id: 'account-b' }] }
+  seedTab('account-b')
+  const spawn = vi.fn().mockResolvedValue({
+    id: 'actual-account-pty',
+    launchedClaudeAccountId: 'account-a',
+    launchedClaudeAccountPinned: false
+  })
+  vi.stubGlobal('window', { api: { pty: { spawn } } })
+  const options = { worktreeId: WT, tabId: 'terminal-1', launchAgent: 'claude' }
+
+  await spawnIpcPty(
+    options as Parameters<typeof spawnIpcPty>[0],
+    { cols: 80, rows: 24 } as Parameters<typeof spawnIpcPty>[1]
+  )
+
+  expect(spawn).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'account-b' }))
+  expect(findClaudeLaunchedAccount(['actual-account-pty'])).toEqual({
+    accountId: 'account-a',
+    pinned: false
   })
 })

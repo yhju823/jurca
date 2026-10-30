@@ -82,6 +82,10 @@ export abstract class RateLimitServiceInactiveAccounts extends RateLimitServiceP
       }
     } finally {
       this.finishFetchCycle(controller)
+      // A switch invalidates this batch while the next request is still blocked by its fetching flags.
+      if (!signal.aborted && fetchGeneration !== this.inactiveClaudeAccountsGeneration) {
+        await this.fetchInactiveClaudeAccountsOnOpen()
+      }
     }
   }
 

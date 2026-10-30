@@ -72,6 +72,8 @@ export const TERMINAL_LIFECYCLE_METHODS: RpcAnyMethod[] = [
               presentation,
               tabId: params.tabId,
               leafId: params.leafId,
+              // Paired viewers' tab ids belong to another host's renderer.
+              ...(params.anchorTabId && !pairedViewer ? { anchorTabId: params.anchorTabId } : {}),
               ...(preAllocatedHandle ? { preAllocatedHandle } : {})
             })
         )

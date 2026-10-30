@@ -172,7 +172,7 @@ describe('ClaudeAccountService credential capture', () => {
       runtimeAuth as never
     )
 
-    markClaudePtySpawned('live-claude-pty')
+    markClaudePtySpawned('live-claude-pty', 'account-1')
     try {
       await service.selectAccount('account-2')
     } finally {

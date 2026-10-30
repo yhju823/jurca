@@ -124,6 +124,10 @@ export function launchSleepingAgentSession(
     },
     ...(options?.suppressNavigation ? { activate: false, recordInteraction: false } : {})
   })
+  // Why: pin before the PTY mounts so `claude --resume` runs under the account that owns the transcript.
+  if (record.claudeAccountId) {
+    state.setTabClaudeAccount(tab.id, record.claudeAccountId)
+  }
   state.clearSleepingAgentSession(record.paneKey)
   if (!options?.suppressNavigation) {
     state.setActiveTabType('terminal')

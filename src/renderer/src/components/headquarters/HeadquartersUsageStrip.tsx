@@ -152,7 +152,11 @@ const ProviderPicker = ({
   </TooltipProvider>
 )
 
-export const HeadquartersUsageStrip = (): React.JSX.Element => {
+export const HeadquartersUsageStrip = ({
+  reserveCollapsedSidebarHeaderSpace = false
+}: {
+  reserveCollapsedSidebarHeaderSpace?: boolean
+}): React.JSX.Element => {
   const rateLimits = useAppStore((state) => state.rateLimits)
   const settings = useAppStore((state) => state.settings)
   const headquartersUsageProviders =
@@ -292,7 +296,15 @@ export const HeadquartersUsageStrip = (): React.JSX.Element => {
 
   return (
     <section data-testid="headquarters-usage-strip" className="w-full space-y-2">
-      <div className="flex items-center justify-between gap-2 px-1">
+      <div
+        className="flex items-center justify-between gap-2 px-1"
+        // Why: the collapsed sidebar's floating header sits over this row's left edge; shift past it so the refresh button stays visible.
+        style={
+          reserveCollapsedSidebarHeaderSpace
+            ? { paddingLeft: 'var(--collapsed-sidebar-header-width, 0px)' }
+            : undefined
+        }
+      >
         <div className="flex items-center gap-2">
           <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10">
             <Gauge className="size-3 text-primary" aria-hidden="true" />

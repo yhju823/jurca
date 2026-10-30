@@ -161,6 +161,10 @@ export const TERMINAL_HANDLERS: Record<string, CommandHandler> = {
       // path for browser-side features, but CLI creates must stay backgrounded
       // unless the caller explicitly asks for focus.
       focus,
+      // Why: an agent's terminal opens beside its own tab, not in the UI-active group.
+      ...(!client.isRemote && process.env.ORCA_TAB_ID
+        ? { anchorTabId: process.env.ORCA_TAB_ID }
+        : {}),
       ...(focus ? { presentation: 'focused' } : {}),
       ...(useRendererBackedInteractiveTerminal ? { rendererBacked: true, activate: focus } : {})
     })

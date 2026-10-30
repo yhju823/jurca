@@ -34,6 +34,7 @@ export const uiTerminalAndSessionTabsApi = {
       surfaceOwner?: false
       tabId?: string
       leafId?: string
+      anchorTabId?: string
       splitFromLeafId?: string
       splitDirection?: 'horizontal' | 'vertical'
       splitTelemetrySource?: TerminalPaneSplitSource
@@ -60,6 +61,7 @@ export const uiTerminalAndSessionTabsApi = {
         surfaceOwner?: false
         tabId?: string
         leafId?: string
+        anchorTabId?: string
         splitFromLeafId?: string
         splitDirection?: 'horizontal' | 'vertical'
         splitTelemetrySource?: TerminalPaneSplitSource

@@ -197,7 +197,8 @@ function SplitNode({
         suppressBottomBorder={suppressBottomBorder}
         // Why: the closed-sidebar toggle now floats at the workspace column's top (above the usage strip), never over the tab bar.
         reserveClosedExplorerToggleSpace={false}
-        reserveCollapsedSidebarHeaderSpace={touchesTopEdge && touchesLeftEdge}
+        // Why: the collapsed-sidebar header floats over the usage strip's row, not the tab row, so tabs need no gutter.
+        reserveCollapsedSidebarHeaderSpace={false}
         isTabDragActive={isTabDragActive}
         hoveredTabInsertion={
           hoveredTabInsertion?.groupId === node.groupId ? hoveredTabInsertion : null

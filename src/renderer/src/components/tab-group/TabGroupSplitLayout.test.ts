@@ -117,7 +117,7 @@ describe('TabGroupSplitLayout', () => {
         isFocused: false,
         hasSplitGroups: false,
         reserveClosedExplorerToggleSpace: false,
-        reserveCollapsedSidebarHeaderSpace: true
+        reserveCollapsedSidebarHeaderSpace: false
       })
     )
   })
@@ -131,7 +131,7 @@ describe('TabGroupSplitLayout', () => {
         isFocused: true,
         hasSplitGroups: false,
         reserveClosedExplorerToggleSpace: false,
-        reserveCollapsedSidebarHeaderSpace: true
+        reserveCollapsedSidebarHeaderSpace: false
       })
     )
   })
@@ -177,7 +177,7 @@ describe('TabGroupSplitLayout', () => {
     expect(leftPanelProps).toEqual(
       expect.objectContaining({
         reserveClosedExplorerToggleSpace: false,
-        reserveCollapsedSidebarHeaderSpace: true
+        reserveCollapsedSidebarHeaderSpace: false
       })
     )
     expect(rightPanelProps).toEqual(

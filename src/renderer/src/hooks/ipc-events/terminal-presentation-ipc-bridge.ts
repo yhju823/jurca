@@ -9,6 +9,7 @@ import { verifyTerminalRevealIdentity } from '@/lib/terminal-reveal-identity'
 import { initialAgentTabViewModeProps } from '@/lib/native-chat-initial-view-mode'
 import { getConnectionIdFromState } from '@/lib/connection-context'
 import { isNativeChatTranscriptLocalReadable } from '@/lib/native-chat-transcript-readability'
+import { resolveAnchorTabGroupId } from '@/lib/anchor-tab-group'
 import { tryMakePaneKey } from './agent-status-routing'
 import { useAppStore } from '../../store'
 import {
@@ -41,6 +42,7 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
         surfaceOwner,
         tabId,
         leafId,
+        anchorTabId,
         splitFromLeafId,
         splitDirection,
         splitTelemetrySource
@@ -83,28 +85,33 @@ export function registerTerminalPresentationIpcBridge(unsubs: (() => void)[]): v
           const tab =
             reusedTab ??
             (ptyId
-              ? store.createTab(worktreeId, undefined, undefined, {
-                  initialPtyId: ptyId,
-                  activate: shouldActivate,
-                  ...(launchAgent
-                    ? {
-                        launchAgent,
-                        // Why: a paired client resolved explicit mode before PTY materialization; only omitted mode uses host defaults.
-                        ...(viewMode
-                          ? { viewMode }
-                          : initialAgentTabViewModeProps(store.settings, {
-                              agent: launchAgent,
-                              nativeChatTranscriptIsLocalReadable:
-                                isNativeChatTranscriptLocalReadable(
-                                  getConnectionIdFromState(store, worktreeId)
-                                )
-                            }))
-                      }
-                    : {}),
-                  ...(cwd ? { startupCwd: cwd } : {}),
-                  // Why: CLI-spawned PTYs bake the pane key into env; adopt the same tab id so hook-event attribution keeps working.
-                  ...(tabId !== undefined ? { id: tabId } : {})
-                })
+              ? store.createTab(
+                  worktreeId,
+                  resolveAnchorTabGroupId(worktreeId, anchorTabId),
+                  undefined,
+                  {
+                    initialPtyId: ptyId,
+                    activate: shouldActivate,
+                    ...(launchAgent
+                      ? {
+                          launchAgent,
+                          // Why: a paired client resolved explicit mode before PTY materialization; only omitted mode uses host defaults.
+                          ...(viewMode
+                            ? { viewMode }
+                            : initialAgentTabViewModeProps(store.settings, {
+                                agent: launchAgent,
+                                nativeChatTranscriptIsLocalReadable:
+                                  isNativeChatTranscriptLocalReadable(
+                                    getConnectionIdFromState(store, worktreeId)
+                                  )
+                              }))
+                        }
+                      : {}),
+                    ...(cwd ? { startupCwd: cwd } : {}),
+                    // Why: CLI-spawned PTYs bake the pane key into env; adopt the same tab id so hook-event attribution keeps working.
+                    ...(tabId !== undefined ? { id: tabId } : {})
+                  }
+                )
               : store.createTab(
                   worktreeId,
                   undefined,

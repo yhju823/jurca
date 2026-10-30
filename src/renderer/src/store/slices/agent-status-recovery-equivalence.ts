@@ -43,6 +43,7 @@ export function sleepingRecordsEquivalentIgnoringCaptureTime(
     existing.lastAssistantMessage === next.lastAssistantMessage &&
     existing.interrupted === next.interrupted &&
     existing.origin === next.origin &&
+    existing.claudeAccountId === next.claudeAccountId &&
     launchConfigsEqual(existing.launchConfig, next.launchConfig)
   )
 }

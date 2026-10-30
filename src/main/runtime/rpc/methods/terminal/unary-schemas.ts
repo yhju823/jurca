@@ -180,7 +180,8 @@ export const TerminalCreateParams = z.object({
   activate: z.unknown().optional(),
   presentation: z.enum(['background', 'focused']).optional(),
   tabId: OptionalString,
-  leafId: OptionalString
+  leafId: OptionalString,
+  anchorTabId: OptionalString
 })
 
 export const TerminalSplit = TerminalHandle.extend({

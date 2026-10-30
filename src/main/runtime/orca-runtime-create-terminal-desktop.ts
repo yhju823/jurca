@@ -64,6 +64,7 @@ export async function createDesktopTerminal(
       ...(launchOpts.viewMode ? { viewMode: launchOpts.viewMode } : {}),
       startupCommandDelivery: launchOpts.startupCommandDelivery,
       title: launchOpts.title,
+      ...(launchOpts.anchorTabId ? { anchorTabId: launchOpts.anchorTabId } : {}),
       activate: presentation === 'focused',
       ...(presentation ? { presentation } : {}),
       ...dependencies.ownerSurfacing(opts.surfaceOwner !== false)

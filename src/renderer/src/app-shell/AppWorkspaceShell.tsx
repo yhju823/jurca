@@ -178,7 +178,8 @@ export function AppWorkspaceShell(props: {
                 </div>
               )}
               <div
-                className="shrink-0 border-b border-border/70 bg-background px-3 py-2"
+                className="headquarters-usage-strip-drag shrink-0 border-b border-border/70 bg-background px-3 py-2"
+                data-terminal-focus-release-surface="true"
                 // Why: keep strip content clear of the floating right-sidebar toggle at the column's top-right.
                 style={
                   layout.workspaceChromeActive &&
@@ -188,7 +189,9 @@ export function AppWorkspaceShell(props: {
                     : undefined
                 }
               >
-                <HeadquartersUsageStrip />
+                <HeadquartersUsageStrip
+                  reserveCollapsedSidebarHeaderSpace={layout.leftTitlebarChromeLayout.isFloating}
+                />
               </div>
               <div className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
                 <div className="flex flex-1 min-w-0 min-h-0 flex-col">

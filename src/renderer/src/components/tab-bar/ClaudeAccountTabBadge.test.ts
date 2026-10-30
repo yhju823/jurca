@@ -95,6 +95,30 @@ describe('resolveClaudeAccountBadge', () => {
     ).toMatchObject({ accountId: 'b' })
   })
 
+  it('shows the durable pin for a restored session whose launch record is gone', () => {
+    expect(
+      resolveClaudeAccountBadge({
+        accounts,
+        pinnedAccountId: 'a',
+        activeAccountId: 'b',
+        launched: null,
+        hasSession: true
+      })
+    ).toMatchObject({ accountId: 'a', pinned: true })
+  })
+
+  it('does not relabel an unpinned restored session with the current default', () => {
+    expect(
+      resolveClaudeAccountBadge({
+        accounts,
+        pinnedAccountId: null,
+        activeAccountId: 'b',
+        launched: null,
+        hasSession: true
+      })
+    ).toBeNull()
+  })
+
   it('color index is stable', () => {
     expect(claudeAccountColorIndex('abc')).toBe(claudeAccountColorIndex('abc'))
   })

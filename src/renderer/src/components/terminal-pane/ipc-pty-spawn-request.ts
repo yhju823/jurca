@@ -1,4 +1,8 @@
-import { isClaudeLaunchIntent, resolveClaudeAccountPinForSpawn } from './claude-account-pin-spawn'
+import {
+  isClaudeLaunchIntent,
+  persistLaunchedClaudeAccountOnTab,
+  resolveClaudeAccountPinForSpawn
+} from './claude-account-pin-spawn'
 import { recordClaudeLaunchedAccount } from './claude-launched-account'
 import type { IpcPtyTransportOptions, PtyConnectResult, PtyTransport } from './pty-transport-types'
 
@@ -10,6 +14,8 @@ type PtyConnectOptions = Parameters<PtyTransport['connect']>[0]
 export type IpcPtySpawnResponse = PtyConnectResult & {
   isReattach?: boolean
   incarnationId?: string
+  launchedClaudeAccountId?: string
+  launchedClaudeAccountPinned?: boolean
 }
 
 export async function spawnIpcPty(
@@ -46,12 +52,6 @@ export async function spawnIpcPty(
       : undefined
   const shouldSendLocalCwdFallback =
     cwdFallback === 'worktree' && !connectionId && !admittedSessionId
-  // Why: main falls back to the active account when there is no pin; capture it at launch time.
-  const launchedAccountId =
-    claudeAccountId ??
-    (!connectionId && isClaudeLaunchIntent({ launchAgent: spawnLaunchAgent, command: spawnCommand })
-      ? await readActiveClaudeAccountId()
-      : undefined)
   const result = (await window.api.pty.spawn({
     cols: connectOptions.cols ?? 80,
     rows: connectOptions.rows ?? 24,
@@ -95,21 +95,24 @@ export async function spawnIpcPty(
     ...(telemetry ? { telemetry } : {})
   })) as IpcPtySpawnResponse
   // Why: a reattach/cold restore did not launch under the account we can see now.
-  if (launchedAccountId && !result.isReattach && !result.coldRestore) {
+  if (result.launchedClaudeAccountId && !result.isReattach && !result.coldRestore) {
     recordClaudeLaunchedAccount(result.id, {
-      accountId: launchedAccountId,
-      pinned: Boolean(claudeAccountId)
+      accountId: result.launchedClaudeAccountId,
+      pinned: result.launchedClaudeAccountPinned === true
     })
+    if (!claudeAccountId && !connectionId) {
+      try {
+        await persistLaunchedClaudeAccountOnTab({
+          worktreeId,
+          tabId,
+          accountId: result.launchedClaudeAccountId,
+          shellOverride,
+          projectRuntime
+        })
+      } catch (error) {
+        console.warn('[claude-accounts] failed to persist launched account on tab', error)
+      }
+    }
   }
   return result
-}
-
-async function readActiveClaudeAccountId(): Promise<string | undefined> {
-  // Why: lazy — a static store import here closes a cycle through the terminal slice's pty transport.
-  const settings = (await import('@/store')).useAppStore.getState().settings
-  return (
-    settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
-    settings?.activeClaudeManagedAccountId ??
-    undefined
-  )
 }

@@ -1,10 +1,9 @@
 // @ts-nocheck -- mechanically split from OrcaRuntimeService; behavior is covered by AST equivalence and characterization tests.
 import { OrcaRuntimeWithTerminalCreateDeduplication } from './orca-runtime-terminal-create-deduplication'
 import * as dependencies from './orca-runtime-create-terminal-dependencies'
-import { createDesktopTerminal } from './orca-runtime-create-terminal-desktop'
 import { buildRuntimeAgentTeamsLaunchPlan } from './orca-runtime-agent-teams-launch-plan'
+import { createDesktopTerminal } from './orca-runtime-create-terminal-desktop'
 import { createPtySpawnCommitReporter } from './orca-runtime-report-pty-spawn-commit'
-
 export class OrcaRuntimeWithCreateTerminal extends OrcaRuntimeWithTerminalCreateDeduplication {
   async createTerminal(
     worktreeSelector?: string,
@@ -185,13 +184,12 @@ export class OrcaRuntimeWithCreateTerminal extends OrcaRuntimeWithTerminalCreate
           preAllocatedHandle = canonicalSurface.terminalHandle
           tabId = canonicalSurface.tabId
           leafId = canonicalSurface.leafId
-          paneKey = dependencies.makePaneKey(tabId, leafId)
         } else if (result.stablePaneOwner) {
           preAllocatedHandle = result.stablePaneOwner.handle
           tabId = result.stablePaneOwner.tabId
           leafId = result.stablePaneOwner.leafId
-          paneKey = dependencies.makePaneKey(tabId, leafId)
         }
+        paneKey = dependencies.makePaneKey(tabId, leafId)
         try {
           this.assertPtyDidNotExitBeforeRegistration(result.id, result.incarnationId)
         } catch (error) {
@@ -267,7 +265,8 @@ export class OrcaRuntimeWithCreateTerminal extends OrcaRuntimeWithTerminalCreate
               ...(presentation ? { presentation } : {}),
               ...dependencies.ownerSurfacing(opts.surfaceOwner !== false),
               tabId,
-              leafId
+              leafId,
+              ...(opts.anchorTabId ? { anchorTabId: opts.anchorTabId } : {})
             })
             surface = 'visible'
           } catch (err) {

@@ -215,6 +215,18 @@ export async function commitPtyIpcSpawn(ctx: PtyIpcSpawnState): Promise<PtySpawn
   }
   const response = {
     ...ctx.result,
+    ...(ctx.isClaudeLaunch &&
+    !ctx.result.isReattach &&
+    !args.connectionId &&
+    ctx.claudeAuth?.provenance.startsWith('managed:')
+      ? {
+          launchedClaudeAccountId: ctx.claudeAuth.provenance.split(':')[1],
+          launchedClaudeAccountPinned:
+            ctx.claudeAuth.pinnedAccountId !== undefined &&
+            ctx.claudeAuth.pinnedAccountId === args.claudeAccountId &&
+            !ctx.claudeAuth.pinnedFallback
+        }
+      : {}),
     // Why both or neither: a pane can only adopt proven kitty flags together
     // with the sequence boundary they describe.
     ...(typeof ctx.result.snapshotKittyKeyboardFlags === 'number' &&

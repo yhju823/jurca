@@ -44,6 +44,8 @@ export type TerminalCreateOptions = {
   surfaceOwner?: false
   tabId?: string
   leafId?: string
+  /** Caller's terminal tab; the new tab opens in its group instead of the UI-active one. */
+  anchorTabId?: string
   sessionId?: string
   isNewSession?: boolean
   preAllocatedHandle?: string

@@ -58,6 +58,9 @@ vi.mock('../minimax/minimax-cookie-store', () => ({
 describe('RateLimitService', () => {
   beforeEach(() => {
     resetRateLimitProviderMocks()
+    vi.mocked(fetchClaudeRateLimits).mockReset().mockResolvedValue(okProvider('claude', 7))
+    vi.mocked(fetchCodexRateLimits).mockReset().mockResolvedValue(okProvider('codex', 7))
+    vi.mocked(fetchManagedAccountUsage).mockReset().mockResolvedValue(okProvider('claude', 7))
   })
 
   it('aborts inactive Claude preview fetches on stop', async () => {
@@ -206,7 +209,7 @@ describe('RateLimitService', () => {
     expect(fetchManagedAccountUsage).toHaveBeenCalledWith(
       account,
       expect.objectContaining({
-        allowUsagePanelSupplement: true,
+        allowUsagePanelSupplement: process.platform !== 'win32',
         signal: expect.any(AbortSignal)
       })
     )
@@ -228,6 +231,55 @@ describe('RateLimitService', () => {
 
     accountFetch.resolve(okProvider('claude', 50, Date.now()))
     await firstFetch
+  })
+
+  it('keeps weekly-only usage when the default account becomes inactive', async () => {
+    const service = new RateLimitService()
+    let activeId = 'default'
+    service.setInactiveClaudeAccountsResolver(() => [
+      { id: activeId === 'default' ? 'secondary' : 'default', managedAuthPath: '/tmp/auth' }
+    ])
+    const weeklyOnly = {
+      ...okProvider('claude', 42),
+      session: null,
+      weekly: { usedPercent: 42, windowMinutes: 10080, resetsAt: null, resetDescription: null }
+    }
+    vi.mocked(fetchClaudeRateLimits).mockResolvedValueOnce(weeklyOnly)
+    await service.refresh()
+
+    activeId = 'secondary'
+    vi.mocked(fetchClaudeRateLimits).mockResolvedValueOnce(okProvider('claude', 17))
+    await service.refreshForClaudeAccountChange('default')
+
+    expect(service.getState().inactiveClaudeAccounts).toEqual([
+      expect.objectContaining({
+        accountId: 'default',
+        rateLimits: expect.objectContaining({ weekly: weeklyOnly.weekly })
+      })
+    ])
+  })
+
+  it('refreshes the former default after a switch interrupts an inactive preview', async () => {
+    const service = new RateLimitService()
+    let activeId = 'default'
+    service.setInactiveClaudeAccountsResolver(() => [
+      { id: activeId === 'default' ? 'secondary' : 'default', managedAuthPath: '/tmp/auth' }
+    ])
+    const oldPreview = deferred<ProviderRateLimits>()
+    vi.mocked(fetchManagedAccountUsage)
+      .mockReturnValueOnce(oldPreview.promise)
+      .mockResolvedValueOnce(okProvider('claude', 58))
+    await service.refresh()
+    const inFlight = service.fetchInactiveClaudeAccountsOnOpen()
+
+    activeId = 'secondary'
+    await service.refreshForClaudeAccountChange('default')
+    oldPreview.resolve(okProvider('claude', 12))
+    await inFlight
+
+    expect(fetchManagedAccountUsage).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(fetchManagedAccountUsage).mock.calls[1]?.[0].id).toBe('default')
+    expect(service.getState().inactiveClaudeAccounts[0]?.rateLimits?.session?.usedPercent).toBe(58)
   })
 
   it('does not start overlapping inactive Codex preview fetches', async () => {

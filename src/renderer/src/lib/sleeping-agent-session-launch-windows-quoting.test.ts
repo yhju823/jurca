@@ -49,7 +49,8 @@ const store = {
   claimAutomaticAgentResume: vi.fn(),
   clearSleepingAgentSession: vi.fn(),
   setActiveTabType: vi.fn(),
-  setTabBarOrder: vi.fn()
+  setTabBarOrder: vi.fn(),
+  setTabClaudeAccount: vi.fn()
 }
 
 vi.mock('@/store', () => ({ useAppStore: { getState: () => store } }))
@@ -108,6 +109,21 @@ describe('launchSleepingAgentSession Windows shell quoting', () => {
       ]
     }
     mockCreateTab.mockReturnValue({ id: 'tab-1' })
+  })
+
+  it('pins the captured Claude account on the resume tab before its spawn', async () => {
+    const { launchSleepingAgentSession } = await import('./sleeping-agent-session-launch')
+    launchSleepingAgentSession({
+      ...record,
+      agent: 'claude',
+      providerSession: { key: 'session_id', id: SESSION_ID },
+      claudeAccountId: 'account-b'
+    })
+
+    expect(store.setTabClaudeAccount).toHaveBeenCalledWith('tab-1', 'account-b')
+    expect(store.setTabClaudeAccount.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mockCreateTab.mock.invocationCallOrder[0]
+    )
   })
 
   it('quotes the resume argv for a cmd.exe tab', async () => {

@@ -129,7 +129,7 @@ export abstract class RateLimitServiceAccountRefresh extends RateLimitServiceIna
     // Why: snapshot the outgoing account's usage before clearing so the switcher's inline bars can show last-known data immediately.
     if (
       outgoingAccountId &&
-      this.state.claude?.session &&
+      (this.state.claude?.session || this.state.claude?.weekly || this.state.claude?.fableWeekly) &&
       this.isSameClaudeTarget(this.claudeFetchTarget, nextTarget)
     ) {
       this.inactiveClaudeCache.set(outgoingAccountId, this.state.claude)

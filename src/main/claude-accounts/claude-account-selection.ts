@@ -11,7 +11,6 @@ import { findClaudeManagedAccountIdByHome } from '../native-chat/claude-structur
 import {
   beginClaudeAuthSwitch,
   endClaudeAuthSwitch,
-  isClaudeAccountHeldByPinnedPty,
   noteClaudeAccountLeavingDefault
 } from './live-pty-gate'
 import type { ClaudeRuntimeAuthService } from './runtime-auth-service'
@@ -134,12 +133,7 @@ export class ClaudeAccountSelection {
     }
   }
 
-  /**
-   * An account-bound chat or tab runs from ~/.claude while its account is the default and from its
-   * managed dir otherwise, so moving the default would leave the outgoing account's holders on a
-   * runtime copy that is about to change and the incoming account's on a second copy of its token.
-   * Idle chats are released and re-acquire on the right dir; anything still live refuses the switch.
-   */
+  /** Idle structured chats of either account are released and re-acquire on the right dir; terminal tabs keep their own managed dir. */
   private async releaseDuplicateTokenHolders(
     outgoingAccountId: string | null,
     incomingAccountId: string | null,
@@ -169,14 +163,6 @@ export class ClaudeAccountSelection {
       ) {
         await host!.close(tab.sessionId)
       }
-    }
-    const held = accounts.filter(
-      (account) => accountIds.includes(account.id) && isClaudeAccountHeldByPinnedPty(account.id)
-    )
-    if (held.length > 0) {
-      throw new Error(
-        `Close the running Claude chats and terminal tabs using ${held.map((account) => account.email).join(', ')} before switching the default account.`
-      )
     }
   }
 

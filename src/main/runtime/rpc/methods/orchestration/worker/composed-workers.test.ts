@@ -154,7 +154,9 @@ describe('orchestration RPC methods', () => {
       // the tab without scrolling the sidebar to the worker's workspace.
       expect(runtime.createTerminal).toHaveBeenCalledWith('id:repo::worktree', {
         startupAgent: 'codex',
-        title: `worker-${task.id}`,
+        // Why: the tab is titled from the task spec and opens in the dispatching agent's tab group.
+        title: 'implement worker start',
+        anchorTabId: 'tab_coord',
         surfaceOwner: false
       })
       expect(runtime.sendTerminalAgentPrompt).toHaveBeenCalledWith(

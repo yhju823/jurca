@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/agent-session-resume'
 import type { TerminalTab } from '../../../../shared/terminal-tab-types'
 import { findTabForAgentEntry } from './agent-status-pane-key-tab-binding'
+import { getCachedUnifiedTerminalTabForWorktree } from '@/components/terminal-pane/terminal-unified-tab-lookup'
 
 export function copyLaunchConfig(config: SleepingAgentLaunchConfig): SleepingAgentLaunchConfig {
   return {
@@ -39,6 +40,14 @@ export function sleepingRecordFromEntry(args: {
     return null
   }
   const tab = args.tab ?? findTabForAgentEntry(args.state, args.worktreeId, args.entry)
+  const claudeAccountId =
+    agent === 'claude' && tab
+      ? getCachedUnifiedTerminalTabForWorktree(
+          args.state.unifiedTabsByWorktree,
+          args.worktreeId,
+          tab.id
+        )?.claudeAccountId
+      : undefined
   return {
     paneKey: args.entry.paneKey,
     ...(tab ? { tabId: tab.id } : {}),
@@ -58,7 +67,8 @@ export function sleepingRecordFromEntry(args: {
       : {}),
     ...(args.launchConfig ? { launchConfig: copyLaunchConfig(args.launchConfig) } : {}),
     ...(args.entry.interrupted ? { interrupted: true } : {}),
-    ...(args.origin ? { origin: args.origin } : {})
+    ...(args.origin ? { origin: args.origin } : {}),
+    ...(claudeAccountId ? { claudeAccountId } : {})
   }
 }
 

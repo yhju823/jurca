@@ -249,6 +249,8 @@ type RuntimeTerminalCreateBaseRequestPayload = {
   worktreeId?: string
   afterTabId?: string
   targetGroupId?: string
+  /** Caller's terminal tab entity id; its group is the target when targetGroupId is absent. */
+  anchorTabId?: string
   command?: string
   cwd?: string
   env?: Record<string, string>

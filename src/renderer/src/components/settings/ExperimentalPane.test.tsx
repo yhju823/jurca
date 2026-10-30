@@ -132,13 +132,13 @@ describe('ExperimentalPane', () => {
     )
   })
 
-  it('renders the agent dashboard as an off-by-default searchable experiment', () => {
+  it('renders the agent dashboard as an on-by-default searchable experiment', () => {
     const settings = getDefaultSettings('/tmp')
     const markup = renderToStaticMarkup(
       <ExperimentalPane settings={settings} updateSettings={vi.fn()} />
     )
 
-    expect(settings.experimentalAgentDashboardPopout).toBeUndefined()
+    expect(settings.experimentalAgentDashboardPopout).toBe(true)
     expect(markup).toContain('Agent Dashboard')
     expect(markup).toContain('Monitor agents that need you, are working, or are done')
     expect(getExperimentalPaneSearchEntries().map((entry) => entry.title)).toContain(
@@ -148,7 +148,11 @@ describe('ExperimentalPane', () => {
 
   it('enables the agent dashboard through its experimental switch', async () => {
     const updateSettings = vi.fn()
-    const { root, container } = await renderExperimentalPane({ updateSettings })
+    const settings = {
+      ...getDefaultSettings('/tmp'),
+      experimentalAgentDashboardPopout: false
+    }
+    const { root, container } = await renderExperimentalPane({ updateSettings, settings })
     const switchButton = container.querySelector<HTMLButtonElement>(
       '#experimental-agent-dashboard button[role="switch"]'
     )
