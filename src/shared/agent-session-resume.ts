@@ -77,7 +77,7 @@ export type SleepingAgentSessionRecord = {
   /** Managed Claude account whose CLAUDE_CONFIG_DIR holds the transcript. */
   claudeAccountId?: string
   /** Worktree-sleep/legacy records open fresh tabs on activation. quit/live records belong to restored panes; only their cold-restore path consumes them to avoid duplicating warm sessions (#5232). */
-  origin?:'worktree-sleep' | 'quit' | 'live'
+  origin?: 'worktree-sleep' | 'quit' | 'live'
   /** Explicit-sleep finished panes resume only when their own tab opens; mobile wake must not mount/respawn every slept tab (#11598). */
   restoreOnTabOpenOnly?: boolean
 }

@@ -431,7 +431,8 @@ describe('WslCliInstaller', () => {
         platform: 'win32',
         distro: 'Ubuntu',
         hostInstaller: {
-          getStatus: async () => makeHostStatus('C:\\Program Files\\Jurca\\resources\\bin\\jurca.exe')
+          getStatus: async () =>
+            makeHostStatus('C:\\Program Files\\Jurca\\resources\\bin\\jurca.exe')
         },
         wslRunner: runner
       })
