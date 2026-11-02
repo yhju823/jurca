@@ -108,6 +108,19 @@ describe('renderer spawn commit: run facts', () => {
     }
   )
 
+  it('reports the Claude account a routed launch landed on', async () => {
+    const { reply } = await commit(vi.fn().mockResolvedValue(true), (ctx) => {
+      ctx.isClaudeLaunch = true
+      ctx.claudeAuth = {
+        configDir: '/accounts/acct-1',
+        envPatch: {},
+        provenance: 'profile:acct-1',
+        launchedAccountId: 'acct-1'
+      }
+    })
+    expect(reply?.result).toMatchObject({ launchedClaudeAccountId: 'acct-1' })
+  })
+
   it('records nothing for a spawn discarded because its binding save failed', async () => {
     const persistPtyBinding = vi.fn().mockRejectedValue(new Error('disk full'))
     const { outcome, facts, stops } = await commit(persistPtyBinding)

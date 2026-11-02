@@ -123,6 +123,7 @@ export class ClaudeRuntimeAuthService {
       wslLinuxConfigDir: null,
       envPatch: { CLAUDE_CONFIG_DIR: home },
       provenance: `managed:${accountId}:pinned`,
+      launchedAccountId: accountId,
       pinnedAccountId: accountId
     }
   }

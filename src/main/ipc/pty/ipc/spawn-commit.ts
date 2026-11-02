@@ -120,11 +120,11 @@ function claudeAccountResponse(ctx: PtyIpcSpawnState) {
   if (!ctx.isClaudeLaunch || ctx.result.isReattach || ctx.args.connectionId) {
     return {}
   }
-  if (!auth?.provenance.startsWith('managed:')) {
+  if (!auth?.launchedAccountId) {
     return {}
   }
   return {
-    launchedClaudeAccountId: auth.provenance.split(':')[1],
+    launchedClaudeAccountId: auth.launchedAccountId,
     launchedClaudeAccountPinned:
       auth.pinnedAccountId !== undefined &&
       auth.pinnedAccountId === ctx.args.claudeAccountId &&

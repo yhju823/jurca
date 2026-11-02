@@ -309,7 +309,9 @@ export class ClaudeProfileRouter {
       wslDistro: null,
       wslLinuxConfigDir: null,
       envPatch: this.launchEnv(),
-      provenance: home ? `profile:${profile?.accountId}` : 'system'
+      provenance: home ? `profile:${profile?.accountId}` : 'system',
+      // Unrouted means no selection, or the selection is covered by System default.
+      launchedAccountId: home ? profile?.accountId : this.selectedProfile()?.accountId
     }
   }
 

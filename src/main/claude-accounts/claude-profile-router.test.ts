@@ -212,7 +212,8 @@ describe('ClaudeProfileRouter', () => {
     signIn(f.userHome, 'A@Example.test')
     await expect(f.router.prepareLaunch()).resolves.toMatchObject({
       configDir: join(f.userHome, '.claude'),
-      provenance: 'system'
+      provenance: 'system',
+      launchedAccountId: 'a'
     })
     expect(f.router.preparation().envPatch).not.toHaveProperty('CLAUDE_CONFIG_DIR')
     expect(f.router.terminalEnv()).toEqual({ ORCA_CLAUDE_PROFILE_POINTER: f.router.pointerPath })
@@ -224,7 +225,8 @@ describe('ClaudeProfileRouter', () => {
     const ownFolderLaunch = f.router.prepareLaunch()
     await advanceRefreshDeadline(ownFolderLaunch, 500)
     await expect(ownFolderLaunch).resolves.toMatchObject({
-      configDir: f.home('a')
+      configDir: f.home('a'),
+      launchedAccountId: 'a'
     })
     expect(readFileSync(f.router.pointerPath, 'utf8')).toBe(f.home('a'))
     expect(f.router.coveredBySystemDefault('a')).toBe(false)
@@ -445,6 +447,7 @@ describe('ClaudeProfileRouter', () => {
     mkdirSync(f.home('a'), { recursive: true })
     expect(f.router.preparation()).toMatchObject({
       configDir: f.home('a'),
+      launchedAccountId: 'a',
       envPatch: {
         ORCA_CLAUDE_PROFILE_POINTER: f.router.pointerPath,
         CLAUDE_CONFIG_DIR: f.home('a'),
@@ -456,6 +459,7 @@ describe('ClaudeProfileRouter', () => {
       configDir: resolve('/user/own'),
       envPatch: { ORCA_CLAUDE_PROFILE_POINTER: f.router.pointerPath }
     })
+    expect(f.router.preparation().launchedAccountId).toBeUndefined()
     expect(f.router.preparation().envPatch).not.toHaveProperty('CLAUDE_CONFIG_DIR')
   })
 

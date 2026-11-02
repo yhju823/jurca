@@ -93,6 +93,7 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     expect(preparation.envPatch).toEqual({ CLAUDE_CONFIG_DIR: '/accounts/account-b' })
     expect(preparation.pinnedAccountId).toBe('account-b')
     expect(preparation.provenance).toBe('managed:account-b:pinned')
+    expect(preparation.launchedAccountId).toBe('account-b')
     expect(preparation.pinnedFallback).toBeUndefined()
     expect(mirrorMock).toHaveBeenCalledWith('/accounts/account-b')
   })

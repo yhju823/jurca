@@ -7,6 +7,8 @@ export type ClaudeRuntimeAuthPreparation = {
   wslLinuxConfigDir?: string | null
   envPatch: ClaudeEnvPatch
   provenance: string
+  /** Managed account this launch runs as, including a System default login that matches the selection. */
+  launchedAccountId?: string
   /** Report unavailable usage without throwing out the entire polling cycle. */
   usageError?: string
   /** Account whose own dir this launch runs in, set only for a pinned launch that succeeded. */
