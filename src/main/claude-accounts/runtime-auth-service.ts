@@ -1,11 +1,23 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { getAppEnvironment } from '../../shared/app-environment'
+import { toWindowsWslPath } from '../../shared/wsl-paths'
+import { resolveLocalAccountRuntimeTarget } from '../../shared/local-account-runtime'
 import type { Store } from '../persistence'
+import { isWslDistroRunning } from '../wsl-background-distro-gate'
+import { getDefaultWslDistro, getWslHome } from '../wsl'
+import { ClaudeProfileRouter } from './claude-profile-router'
+import { ClaudeWslProfileRouter } from './claude-profile-wsl-router'
 import {
-  getSelectedClaudeAccountIdForTarget,
-  normalizeClaudeAccountSelectionTarget,
-  type ClaudeAccountSelectionTarget
-} from './runtime-selection'
-import { ClaudeRuntimeAuthSync } from './runtime-auth/runtime-auth-sync'
+  installClaudeObservedConfigDirs,
+  installClaudeProfileRouter,
+  installClaudeWslProfileRouter
+} from './claude-profile-installed-router'
+import { ClaudeObservedConfigDirs } from './claude-observed-config-dirs'
 import { mirrorUserClaudeSettingsIntoConfigDir } from './claude-account-user-settings-mirror'
+import { claudeStateFile, readClaudeFolderLogin } from './claude-account-folder'
+import { claudeProfileMarkerPath, describeClaudeProfile } from './claude-profile-paths'
+import type { ClaudeAccountSelectionTarget } from './runtime-selection'
 import type {
   ClaudeLaunchOptions,
   ClaudePinnedLaunchFallback,
@@ -18,150 +30,224 @@ export type {
   ClaudeRuntimeAuthPreparation
 } from './runtime-auth/runtime-auth-types'
 
-export class ClaudeRuntimeAuthService extends ClaudeRuntimeAuthSync {
-  constructor(store: Store) {
-    super(store)
-    this.initializeLastSyncedState()
-    void this.safeSyncForCurrentSelection()
+/** `readPath` exposes a guest configDir to the host through UNC on WSL. */
+export type ClaudeAccountFolder = { configDir: string; readPath: string }
+
+export class ClaudeRuntimeAuthService {
+  readonly router: ClaudeProfileRouter
+  private readonly wslRouter?: ClaudeWslProfileRouter
+  private readonly dataRoot = getAppEnvironment().getPath('userData')
+  private mutationQueue: Promise<unknown> = Promise.resolve()
+
+  constructor(
+    private readonly store: Pick<Store, 'getSettings'>,
+    private readonly isDistroRunning: (distro: string) => Promise<boolean> = isWslDistroRunning
+  ) {
+    const args = { getSettings: () => store.getSettings(), dataRoot: this.dataRoot }
+    this.router = new ClaudeProfileRouter(args)
+    installClaudeProfileRouter(this.router)
+    installClaudeObservedConfigDirs(
+      new ClaudeObservedConfigDirs(join(this.dataRoot, 'claude-observed-config-dirs.json'), () =>
+        store.getSettings()
+      )
+    )
+    this.wslRouter = process.platform === 'win32' ? new ClaudeWslProfileRouter(args) : undefined
+    installClaudeWslProfileRouter(this.wslRouter)
+    void this.publishAll().catch((error: unknown) => {
+      console.warn('[claude-runtime-auth] Failed to publish the Claude account selection:', error)
+    })
   }
 
   async prepareForClaudeLaunch(
     target?: ClaudeAccountSelectionTarget,
     options: ClaudeLaunchOptions = {}
   ): Promise<ClaudeRuntimeAuthPreparation> {
-    const effectiveTarget = target ?? this.getDefaultAccountSelectionTarget()
-    const pinned = options.pinnedAccountId
-      ? await this.preparePinnedLaunch(effectiveTarget, options.pinnedAccountId)
-      : null
-    if (pinned && 'configDir' in pinned) {
+    const wsl = this.wslRouteFor(target)
+    const launch = (): Promise<ClaudeRuntimeAuthPreparation> =>
+      wsl ? wsl.router.prepareLaunch(wsl.distro) : this.router.prepareLaunch()
+    if (!options.pinnedAccountId) {
+      return launch()
+    }
+    const pinned = wsl
+      ? { fallback: 'unsupported-runtime' as const }
+      : await this.preparePinnedLaunch(options.pinnedAccountId)
+    if ('configDir' in pinned) {
       return pinned
     }
-    await this.syncForCurrentSelection(effectiveTarget)
-    const preparation = this.getPreparation(effectiveTarget)
-    const selectedAccountId = getSelectedClaudeAccountIdForTarget(
-      this.store.getSettings(),
-      effectiveTarget
-    )
-    const owned = selectedAccountId
-      ? await this.preparePinnedLaunch(effectiveTarget, selectedAccountId)
-      : null
-    if (owned && 'configDir' in owned) {
-      return pinned ? { ...owned, pinnedFallback: pinned.fallback } : owned
-    }
-    return pinned ? { ...preparation, pinnedFallback: pinned.fallback } : preparation
+    return { ...(await launch()), pinnedFallback: pinned.fallback }
   }
 
-  /** The account's own managed dir when a pinned host launch can use it; null on any pinned-launch fallback. */
+  /** The account's own dir when a pinned host launch can use it; null on any fallback. */
   async resolvePinnedConfigDir(accountId: string): Promise<string | null> {
-    const pinned = await this.preparePinnedLaunch({ runtime: 'host' }, accountId)
+    const pinned = await this.preparePinnedLaunch(accountId)
     return 'configDir' in pinned ? pinned.configDir : null
   }
 
-  // Why: a pinned launch reads the account's own managed dir directly, so it must not touch the
-  // shared runtime dir, lastSyncedAccountId, or the active selection that syncForCurrentSelection owns.
+  // Why: a pinned launch reads the account's own dir, leaving the routed pointer and selection alone.
   private async preparePinnedLaunch(
-    target: ClaudeAccountSelectionTarget,
     accountId: string
   ): Promise<ClaudeRuntimeAuthPreparation | { fallback: ClaudePinnedLaunchFallback }> {
-    const runtime = normalizeClaudeAccountSelectionTarget(
-      this.resolveWslDefaultTarget(target)
-    ).runtime
-    // ponytail: v1 is file-based credentials only; macOS keychain scoping and WSL need their own path.
-    if (process.platform === 'darwin' || runtime === 'wsl') {
+    // ponytail: macOS keychain scoping needs its own path; WSL accounts are not pinned yet.
+    if (process.platform === 'darwin') {
       return { fallback: 'unsupported-runtime' }
     }
-    const account = this.getActiveAccount(this.store.getSettings().claudeManagedAccounts, accountId)
+    const account = this.store
+      .getSettings()
+      .claudeManagedAccounts.find(({ id }) => id === accountId)
     if (!account) {
       return { fallback: 'account-missing' }
     }
     if (account.managedAuthRuntime === 'wsl') {
       return { fallback: 'unsupported-runtime' }
     }
-    const managedAuthPath = await this.getOwnedManagedAuthPath(account)
-    const credentialsJson = managedAuthPath ? await this.readManagedCredentials(account) : null
-    if (
-      !managedAuthPath ||
-      !credentialsJson ||
-      !this.isValidCredentialsJsonObject(credentialsJson)
-    ) {
+    const home = this.router.accountHome(accountId)
+    if (!readClaudeFolderLogin(claudeStateFile(home))) {
       return { fallback: 'auth-unavailable' }
     }
-    await mirrorUserClaudeSettingsIntoConfigDir(managedAuthPath)
+    const profile = describeClaudeProfile(this.dataRoot, accountId, {
+      executionHostId: 'local',
+      runtime: 'host'
+    })
+    // A missing marker means the folder was never set up for launches.
+    if (!existsSync(claudeProfileMarkerPath(profile))) {
+      await this.router.prepareAccount(accountId).catch(() => null)
+      if (!existsSync(claudeProfileMarkerPath(profile))) {
+        return { fallback: 'auth-unavailable' }
+      }
+    }
+    await mirrorUserClaudeSettingsIntoConfigDir(home)
     return {
-      configDir: managedAuthPath,
+      configDir: home,
       runtime: 'host',
       wslDistro: null,
       wslLinuxConfigDir: null,
-      envPatch: { CLAUDE_CONFIG_DIR: managedAuthPath },
-      stripAuthEnv: true,
-      provenance: `managed:${account.id}:pinned`,
-      pinnedAccountId: account.id
+      envPatch: { CLAUDE_CONFIG_DIR: home },
+      provenance: `managed:${accountId}:pinned`,
+      pinnedAccountId: accountId
     }
   }
 
   async prepareForRateLimitFetch(
     target?: ClaudeAccountSelectionTarget
   ): Promise<ClaudeRuntimeAuthPreparation> {
-    const effectiveTarget = target ?? this.getDefaultAccountSelectionTarget()
-    await this.syncForCurrentSelection(effectiveTarget)
-    return this.getPreparation(effectiveTarget)
+    const wsl = this.wslRouteFor(target)
+    // Background quota polls must not boot stopped distros.
+    if (wsl && !(await this.isDistroRunning(wsl.distro))) {
+      return {
+        configDir: '',
+        envPatch: {},
+        provenance: 'profile:unavailable',
+        usageError: `WSL distro ${wsl.distro} is not running.`
+      }
+    }
+    try {
+      return await (wsl ? wsl.router.preparation(wsl.distro) : this.router.preparation())
+    } catch (error) {
+      // An unavailable account must not interrupt polling other providers.
+      return {
+        configDir: '',
+        envPatch: {},
+        provenance: 'profile:unavailable',
+        usageError: error instanceof Error ? error.message : String(error)
+      }
+    }
   }
 
   async syncForCurrentSelection(target?: ClaudeAccountSelectionTarget): Promise<void> {
-    await this.serializeMutation(() =>
-      this.doSyncForCurrentSelection(target ?? this.getDefaultAccountSelectionTarget())
-    )
-  }
-
-  async forceMaterializeCurrentSelectionForRollback(): Promise<void> {
     await this.serializeMutation(async () => {
-      const settings = this.store.getSettings()
-      if (!settings.activeClaudeManagedAccountId) {
-        const previousAccount = this.getActiveAccount(
-          settings.claudeManagedAccounts,
-          this.lastSyncedAccountId
-        )
-        await this.restoreSystemDefaultSnapshot(
-          previousAccount ? await this.readManagedCredentials(previousAccount) : null,
-          previousAccount ? await this.readManagedOauthAccount(previousAccount) : undefined
-        )
-        this.lastSyncedAccountId = null
-        return
+      const wsl = this.wslRouteFor(target)
+      if (wsl) {
+        await this.publishWsl(wsl.router, wsl.distro)
+      } else {
+        this.router.publish()
       }
-      await this.doSyncForCurrentSelection()
     })
   }
 
-  getRuntimeConfigDir(target?: ClaudeAccountSelectionTarget): string {
-    return this.getPreparation(target).configDir
+  /** Startup and rollback must not boot stopped distros. */
+  async publishAll(): Promise<void> {
+    await this.serializeMutation(async () => {
+      this.router.publish()
+      const router = this.wslRouter
+      if (router) {
+        const distros = await router.runningDistros()
+        await Promise.all(distros.map((distro) => this.publishWsl(router, distro)))
+      }
+    })
   }
 
-  private initializeLastSyncedState(): void {
-    const settings = this.store.getSettings()
-    this.lastSyncedAccountId = getSelectedClaudeAccountIdForTarget(settings, { runtime: 'host' })
-  }
-
-  private async safeSyncForCurrentSelection(): Promise<void> {
-    try {
-      await this.syncForCurrentSelection()
-    } catch (error) {
-      console.warn('[claude-runtime-auth] Failed to sync runtime auth state:', error)
+  async prepareAccountFolder(
+    accountId: string,
+    target: ClaudeAccountSelectionTarget
+  ): Promise<ClaudeAccountFolder> {
+    const wsl = this.wslRouteFor(target)
+    if (!wsl) {
+      const home = await this.router.prepareAccount(accountId)
+      return { configDir: home, readPath: home }
     }
+    const home = await wsl.router.prepareAccount(wsl.distro, accountId)
+    return { configDir: home, readPath: toWindowsWslPath(home, wsl.distro) }
+  }
+
+  async removeAccountFolder(
+    accountId: string,
+    target: ClaudeAccountSelectionTarget
+  ): Promise<void> {
+    const wsl = this.wslRouteFor(target)
+    if (!wsl) {
+      await this.router.removeAccount(accountId)
+      return
+    }
+    // Deleted distros must not block account removal.
+    await wsl.router.removeAccount(wsl.distro, accountId).catch((error: unknown) => {
+      console.warn(
+        `[claude-profile] Could not delete the Claude account folder in WSL ${wsl.distro}:`,
+        error
+      )
+    })
+  }
+
+  /** Install skills and plugins in System default so accounts can share them. */
+  getRuntimeConfigDir(target?: ClaudeAccountSelectionTarget): string {
+    const effective = this.resolveTarget(target)
+    const home =
+      effective.runtime === 'wsl' && effective.wslDistro ? getWslHome(effective.wslDistro) : null
+    return home ? join(home, '.claude') : this.router.systemDefaultHome()
+  }
+
+  // Guest failures must not block account removal; a later selection or startup retries publication.
+  private async publishWsl(router: ClaudeWslProfileRouter, distro: string): Promise<void> {
+    await router.publish(distro).catch((error: unknown) => {
+      console.warn(`[claude-profile] Could not update the Claude account in WSL ${distro}:`, error)
+    })
+  }
+
+  private wslRouteFor(
+    target?: ClaudeAccountSelectionTarget
+  ): { router: ClaudeWslProfileRouter; distro: string } | null {
+    const effective = this.resolveTarget(target)
+    const distro = effective.runtime === 'wsl' ? effective.wslDistro?.trim() : null
+    return this.wslRouter && distro ? { router: this.wslRouter, distro } : null
+  }
+
+  /** An unspecified WSL distro uses the default, matching Claude launches. */
+  private resolveTarget(target?: ClaudeAccountSelectionTarget): ClaudeAccountSelectionTarget {
+    const effective =
+      target ??
+      // Ignore stale cross-platform WSL pins outside Windows.
+      (process.platform === 'win32'
+        ? resolveLocalAccountRuntimeTarget(this.store.getSettings())
+        : { runtime: 'host' as const })
+    if (effective.runtime !== 'wsl' || effective.wslDistro?.trim()) {
+      return effective
+    }
+    const defaultDistro = getDefaultWslDistro()
+    return defaultDistro ? { runtime: 'wsl', wslDistro: defaultDistro } : effective
   }
 
   private serializeMutation<T>(fn: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(fn, fn)
     this.mutationQueue = next.catch(() => {})
     return next
-  }
-
-  // Why: re-auth/add-account write fresh managed tokens; skip the next read-back so stale runtime tokens can't overwrite them.
-  clearLastWrittenCredentialsJson(
-    accountId = this.store.getSettings().activeClaudeManagedAccountId
-  ): void {
-    if (accountId === this.store.getSettings().activeClaudeManagedAccountId) {
-      this.lastWrittenCredentialsJson = null
-    }
-    this.skipNextReadBackForAccountId = accountId
   }
 }

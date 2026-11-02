@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
+import { defaultScopeHost } from '@/lib/default-creation-host'
 import { selectClaudeProviderAccount } from '@/runtime/runtime-provider-accounts-client'
 import { useAppStore } from '@/store'
 import { decideClaudeAccountCardAction } from './claude-account-card-action'
@@ -28,7 +29,10 @@ async function setDefaultAccount(
   accountId: string | null
 ): Promise<string | null> {
   try {
-    await selectClaudeProviderAccount(state.settings, { accountId, runtime: 'host' })
+    await selectClaudeProviderAccount(defaultScopeHost(state.settings), {
+      accountId,
+      runtime: 'host'
+    })
     state.recordFeatureInteraction('claude-account-switching')
     await state.fetchSettings()
     return null

@@ -7,22 +7,37 @@ import type {
   BrowserFocusResult,
   BrowserClearResult,
   BrowserSelectAllResult,
-  BrowserKeypressResult,
   BrowserPdfResult
 } from '../../shared/runtime-types'
 import { BrowserError } from './cdp-bridge'
-import { WAIT_PROCESS_TIMEOUT_GRACE_MS } from './agent-browser-bridge-types'
-import { AgentBrowserBridgeCaptureCommands } from './agent-browser-bridge-capture-commands'
+import {
+  FILE_INPUT_TARGET_FUNCTION,
+  FILL_ELEMENT_FUNCTION,
+  SELECT_ALL_ELEMENT_FUNCTION
+} from './browser-element-functions'
+import { assertUploadFilesExist } from './browser-upload-files'
+import {
+  agentBrowserWaitArguments,
+  type AgentBrowserWaitOptions
+} from './agent-browser-wait-arguments'
+import { parseCdpKeyEvent } from './cdp-keyboard-us-layout'
+import { readRemoteCliAdmittedPage } from './remote-cli-page-admission'
+import { AgentBrowserBridgeKeyCommands } from './agent-browser-bridge-key-commands'
 
-export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowserBridgeCaptureCommands {
+export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowserBridgeKeyCommands {
   async hover(
     element: string,
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserHoverResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      return (await this.execAgentBrowser(sessionName, ['hover', element])) as BrowserHoverResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName) => {
+        return (await this.execAgentBrowser(sessionName, ['hover', element])) as BrowserHoverResult
+      },
+      { elements: [element] }
+    )
   }
 
   async drag(
@@ -31,9 +46,14 @@ export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowser
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserDragResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      return (await this.execAgentBrowser(sessionName, ['drag', from, to])) as BrowserDragResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName) => {
+        return (await this.execAgentBrowser(sessionName, ['drag', from, to])) as BrowserDragResult
+      },
+      { elements: [from, to] }
+    )
   }
 
   async upload(
@@ -42,68 +62,48 @@ export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowser
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserUploadResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      return (await this.execAgentBrowser(sessionName, [
-        'upload',
-        element,
-        ...filePaths
-      ])) as BrowserUploadResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName) => {
+        await assertUploadFilesExist(filePaths)
+        await this.actOnElement(sessionName, element, 'upload to', FILE_INPUT_TARGET_FUNCTION)
+        return (await this.execAgentBrowser(sessionName, [
+          'upload',
+          element,
+          ...filePaths
+        ])) as BrowserUploadResult
+      },
+      { elements: [element] }
+    )
   }
 
   async wait(
-    options?: {
-      selector?: string
-      timeout?: number
-      text?: string
-      url?: string
-      load?: string
-      fn?: string
-      state?: string
-    },
+    options?: AgentBrowserWaitOptions,
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserWaitResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      const args = ['wait']
-      const hasCondition =
-        !!options?.selector || !!options?.text || !!options?.url || !!options?.load || !!options?.fn
-      if (options?.selector) {
-        args.push(options.selector)
-      } else if (options?.timeout != null && !hasCondition) {
-        args.push(String(options.timeout))
-      }
-      if (options?.text) {
-        args.push('--text', options.text)
-      }
-      if (options?.url) {
-        args.push('--url', options.url)
-      }
-      if (options?.load) {
-        args.push('--load', options.load)
-      }
-      if (options?.fn) {
-        args.push('--fn', options.fn)
-      }
-      const normalizedState = options?.state === 'visible' ? undefined : options?.state
-      if (normalizedState) {
-        args.push('--state', normalizedState)
-      }
-      // Why: agent-browser's selector wait lacks a per-command timeout — enforce it here so a missing selector fails as browser_timeout, not a hang.
-      return (await this.execAgentBrowser(sessionName, args, {
-        timeoutMs:
-          options?.timeout != null && hasCondition
-            ? options.timeout + WAIT_PROCESS_TIMEOUT_GRACE_MS
-            : undefined,
-        timeoutError:
-          options?.timeout != null && hasCondition
-            ? new BrowserError(
-                'browser_timeout',
-                `Timed out waiting for browser condition after ${options.timeout}ms.`
-              )
-            : undefined
-      })) as BrowserWaitResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName) => {
+        const { args, conditionTimeoutMs, processTimeoutMs } = agentBrowserWaitArguments(
+          options ?? {}
+        )
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: agent-browser's wait --json answers the BrowserWaitResult shape.
+        return (await this.execAgentBrowser(sessionName, args, {
+          timeoutMs: processTimeoutMs,
+          timeoutError:
+            conditionTimeoutMs === undefined
+              ? undefined
+              : new BrowserError(
+                  'browser_timeout',
+                  `Timed out waiting for browser condition after ${conditionTimeoutMs}ms.`
+                )
+        })) as BrowserWaitResult
+      },
+      { elements: [options?.selector] }
+    )
   }
 
   async check(
@@ -112,10 +112,15 @@ export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowser
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserCheckResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      const args = checked ? ['check', element] : ['uncheck', element]
-      return (await this.execAgentBrowser(sessionName, args)) as BrowserCheckResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName) => {
+        const args = checked ? ['check', element] : ['uncheck', element]
+        return (await this.execAgentBrowser(sessionName, args)) as BrowserCheckResult
+      },
+      { elements: [element] }
+    )
   }
 
   async focus(
@@ -123,9 +128,14 @@ export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowser
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserFocusResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      return (await this.execAgentBrowser(sessionName, ['focus', element])) as BrowserFocusResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName) => {
+        return (await this.execAgentBrowser(sessionName, ['focus', element])) as BrowserFocusResult
+      },
+      { elements: [element] }
+    )
   }
 
   async clear(
@@ -137,16 +147,10 @@ export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowser
       worktreeId,
       browserPageId,
       async (sessionName) => {
-        if (!(await this.isExplicitContentEditableTarget(sessionName, element))) {
-          // Why: agent-browser resolves the ref directly, preserving iframe/shadow-root/unfocusable semantics for ordinary fields.
-          await this.execAgentBrowser(sessionName, ['fill', element, ''])
-          return { cleared: element }
-        }
-
-        await this.fillExplicitContentEditable(sessionName, element, '')
+        await this.actOnElement(sessionName, element, 'clear', FILL_ELEMENT_FUNCTION, [''])
         return { cleared: element }
       },
-      { requireScopedTarget: true }
+      { requireScopedTarget: true, elements: [element] }
     )
   }
 
@@ -155,37 +159,38 @@ export abstract class AgentBrowserBridgeInteractionCommands extends AgentBrowser
     worktreeId?: string,
     browserPageId?: string
   ): Promise<BrowserSelectAllResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      // Why: agent-browser has no select-all command — implement as focus + Ctrl+A
-      await this.execAgentBrowser(sessionName, ['focus', element])
-      return (await this.execAgentBrowser(sessionName, [
-        'press',
-        'Control+a'
-      ])) as BrowserSelectAllResult
-    })
-  }
-
-  async keypress(
-    key: string,
-    worktreeId?: string,
-    browserPageId?: string
-  ): Promise<BrowserKeypressResult> {
-    return this.enqueueTargetedCommand(worktreeId, browserPageId, async (sessionName) => {
-      return (await this.execAgentBrowser(sessionName, ['press', key])) as BrowserKeypressResult
-    })
+    return this.enqueueTargetedCommand(
+      worktreeId,
+      browserPageId,
+      async (sessionName, target) => {
+        const focused = await this.actOnElement(
+          sessionName,
+          element,
+          'select all in',
+          SELECT_ALL_ELEMENT_FUNCTION
+        )
+        // Code editors select their whole document from the shortcut, beyond the DOM they render;
+        // an element that can't take focus keeps the DOM selection instead.
+        const shortcut = parseCdpKeyEvent(process.platform === 'darwin' ? 'Meta+a' : 'Control+a')
+        if (focused === true && shortcut) {
+          await this.pressKeysInPage(sessionName, target, [shortcut])
+        }
+        return { selected: element }
+      },
+      { elements: [element] }
+    )
   }
 
   async pdf(worktreeId?: string, browserPageId?: string): Promise<BrowserPdfResult> {
-    // Why: agent-browser's CDP printToPDF hangs in Electron webviews — use the native webContents.printToPDF().
+    // Native printing avoids helper CDP hangs and lays out undrawn pages without a paint hold.
     return this.enqueueTargetedCommand(worktreeId, browserPageId, async (_sessionName, target) => {
       const wc = this.getWebContents(target.webContentsId)
       if (!wc) {
         throw new BrowserError('browser_no_tab', 'Tab is no longer available')
       }
-      const buffer = await wc.printToPDF({
-        printBackground: true,
-        preferCSSPageSize: true
-      })
+      const buffer = await readRemoteCliAdmittedPage(wc.id, () =>
+        wc.printToPDF({ printBackground: true, preferCSSPageSize: true })
+      )
       return { data: buffer.toString('base64') }
     })
   }

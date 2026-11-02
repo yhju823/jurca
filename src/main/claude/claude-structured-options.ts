@@ -1,25 +1,48 @@
-import type { EffortLevel, PermissionMode } from '@anthropic-ai/claude-agent-sdk'
 import { ClaudeControlRequestError } from './claude-stream-json-connection'
 import {
   AgentSessionOptionRejectedError,
-  isAgentSessionOptionRejectedError
+  ClaudeEffortValidationError
 } from '../native-chat/agent-session-wire/structured-agent-session-option-error'
 import {
-  readClaudeCurrentModel,
-  readClaudeModelEffortLevels,
-  readClaudeSettingsEffort
+  observeClaudeSettingsApplied,
+  readClaudeSettingsEffort,
+  readClaudeSettingsFastMode
 } from './claude-structured-session-options'
-import type { ClaudeSession } from './claude-structured-session-state'
+import type { ClaudeSession } from './structured/claude-structured-session-state'
+import type { StructuredAgentSessionAdapter } from '../native-chat/agent-session-wire/structured-agent-session-adapter'
+import { decodeStructuredAgentSessionOptionValue } from '../../shared/structured-agent-session-option-codec'
 
-const OPTION_ORDER = ['model', 'effort', 'permissionMode'] as const
+import { beginClaudeOptionMutation } from './claude-structured-execution-observations'
+import {
+  CLAUDE_APPLY_FLAG_SETTINGS_CONTROL,
+  CLAUDE_CACHED_FLAG_CHECK_BUDGET_MS
+} from './claude-cli-flag-support'
 
-/**
- * Efforts the settings readback cannot report. `max` applies for the rest of the
- * session and is excluded from the persisted `effortLevel` by contract, so
- * `get_settings` answers with the level underneath it — an absence of evidence
- * that must not be read as the child refusing a level its own catalog offers.
- */
-const UNREPORTED_EFFORTS: ReadonlySet<string> = new Set(['max'])
+const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+
+const OPTION_ORDER = ['model', 'effort', 'fastMode'] as const
+
+/** A fallback approval mode is dropped only by reopening for a newly picked model (only an approved plan
+ *  changes the live mode). Compares with what Orca itself launched, so the reopened child never matches again. */
+export function claudeModelTransitionRestart(
+  sessions: ReadonlyMap<string, ClaudeSession>
+): NonNullable<StructuredAgentSessionAdapter['requiresModelTransitionRestart']> {
+  return (input) => {
+    const session = sessions.get(input.sessionId)
+    const model = input.executionOptions?.model
+    const opened = session?.firstRootInit?.permissionMode
+    const requested = session?.launchIntent?.permissionMode
+    return Boolean(
+      session?.fence === input.fence &&
+      model !== undefined &&
+      model !== session.launchIntent?.model &&
+      requested !== undefined &&
+      opened !== undefined &&
+      opened !== null &&
+      opened !== requested
+    )
+  }
+}
 
 export function restoredClaudeStructuredSessionOptions(
   options: Readonly<Record<string, string>> | undefined
@@ -32,116 +55,183 @@ export function restoredClaudeStructuredSessionOptions(
   )
 }
 
+const CLAUDE_STRUCTURED_OPTION_KEYS = new Set(['model', 'effort', 'fastMode'])
+
+export function isClaudeStructuredOptionKey(key: string): boolean {
+  return CLAUDE_STRUCTURED_OPTION_KEYS.has(key)
+}
+
+/** Native writers can replace more than their named input; uncertain writes retire that proof. */
+export function beginClaudeInputWrite(session: ClaudeSession, key: string, value?: string): number {
+  const affected =
+    key === 'model'
+      ? ['model', 'effort', 'fastMode']
+      : key === 'fastMode' && value === 'true'
+        ? ['model', 'effort', 'fastMode']
+        : [key]
+  for (const input of affected) {
+    session.appliedInputOptions.delete(input)
+    session.confirmedOptions.delete(input)
+  }
+  const sequence = beginClaudeOptionMutation(session, key)
+  session.settingsObservation = { pending: true }
+  return sequence
+}
+
+export function finishClaudeInputWrite(session: ClaudeSession, sequence: number): void {
+  if (sequence === session.optionMutationSequence) {
+    delete session.settingsObservation
+  }
+}
+
+/** False only once the CLI's version proves it never answers the control; unknown CLIs are tried. */
+export async function claudeTakesFlagSettings(
+  session: Pick<ClaudeSession, 'cliFlag' | 'flagSettingsControl'>
+): Promise<boolean> {
+  if (session.cliFlag && (session.flagSettingsControl ?? 'unknown') === 'unknown') {
+    session.flagSettingsControl = await session.cliFlag(
+      CLAUDE_APPLY_FLAG_SETTINGS_CONTROL,
+      CLAUDE_CACHED_FLAG_CHECK_BUDGET_MS,
+      false
+    )
+  }
+  return session.flagSettingsControl !== 'unsupported'
+}
+
+/** A client's write to a live session. */
+export function setClaudeStructuredSessionOption(
+  session: ClaudeSession,
+  input: { key: string; value: string },
+  timeoutMs: number | undefined
+): Promise<Readonly<Record<string, string>>> {
+  return setClaudeStructuredOption(session, input, timeoutMs)
+}
+
 export async function setClaudeStructuredOption(
   session: ClaudeSession,
   input: { key: string; value: string },
   timeoutMs: number | undefined
 ): Promise<Readonly<Record<string, string>>> {
+  const fastMode =
+    input.key === 'fastMode'
+      ? decodeStructuredAgentSessionOptionValue('fastMode', input.value)
+      : null
+  const effort = EFFORT_LEVELS.find((value) => value === input.value)
+  if (input.key === 'effort' && effort === undefined) {
+    throw new ClaudeEffortValidationError()
+  }
+  if (
+    (input.key === 'effort' || input.key === 'fastMode') &&
+    !(await claudeTakesFlagSettings(session))
+  ) {
+    throw new AgentSessionOptionRejectedError(
+      'this Claude Code version cannot change effort or Fast mode in a running chat; update Claude Code'
+    )
+  }
   const apply =
     input.key === 'model'
       ? () => session.connection.setModel(input.value, { timeoutMs })
-      : input.key === 'permissionMode'
-        ? () => session.connection.setPermissionMode(input.value as PermissionMode, { timeoutMs })
-        : input.key === 'effort'
-          ? () =>
-              session.connection.applyFlagSettings(
-                { effortLevel: input.value as EffortLevel },
-                { timeoutMs }
-              )
+      : input.key === 'effort' && effort !== undefined
+        ? () => session.connection.applyFlagSettings({ effortLevel: effort }, { timeoutMs })
+        : input.key === 'fastMode' && typeof fastMode === 'boolean'
+          ? () => session.connection.applyFlagSettings({ fastMode }, { timeoutMs })
           : null
   if (!apply) {
     throw new AgentSessionOptionRejectedError(
       `claude stream-json has no session option named ${input.key}`
     )
   }
-  // The child stores an effort its model has no control for and keeps it across
-  // every later model switch and restore, so refuse before the write rather than
-  // read the acceptance back as adoption. Refused here, restore drops the stale
-  // value instead of replaying it onto a model that cannot use it.
-  if (input.key === 'effort') {
-    const { modelId, levels } = await readClaudeModelEffortLevels(session, timeoutMs)
-    if (levels && !levels.has(input.value)) {
+  if (input.key === 'fastMode') {
+    if (typeof fastMode !== 'boolean') {
+      throw new AgentSessionOptionRejectedError('claude fast mode must be encoded as true or false')
+    }
+    if (
+      fastMode &&
+      session.fastModeDisabledReason &&
+      !['preference', 'sdk_opt_in_required'].includes(session.fastModeDisabledReason)
+    ) {
       throw new AgentSessionOptionRejectedError(
-        `claude model ${modelId} does not accept effort ${input.value}`
+        `claude Fast mode is unavailable (${session.fastModeDisabledReason})`
       )
     }
   }
-  const modelWasConfirmed = readClaudeCurrentModel(session).confirmed
-  const mutationSequence = ++session.optionMutationSequence
-  // Only a model write can stale the model report — an effort or permission-mode
-  // write does not change what the child is running. Leaving the stamp behind
-  // would drop the session back to the written model and refuse, on the next
-  // effort write, a level the model actually running advertises.
-  if (modelWasConfirmed && input.key !== 'model') {
-    session.reportedModelMutation = mutationSequence
-  }
+  const mutationSequence = beginClaudeInputWrite(session, input.key, input.value)
+  // Read with the fence bump, so a write that lands after an earlier one's bookkeeping compares against it.
+  const held = session.options.get(input.key)
   try {
     await apply()
+    if (mutationSequence === session.optionMutationSequence) {
+      session.appliedInputOptions.set(input.key, input.value)
+      if (input.key === 'model' && session.fastModeDisabledMutation !== mutationSequence) {
+        delete session.fastModeDisabledReason
+        delete session.fastModeDisabledMutation
+      }
+    }
+    // Notify the translator even if a newer write superseded this applied control.
+    if (input.key === 'model' && input.value !== held) {
+      session.translator?.modelMayHaveChanged()
+    }
+    if (input.key === 'model') {
+      session.translator?.modelWritten(input.value)
+    }
   } catch (error) {
     if (error instanceof ClaudeControlRequestError) {
       throw new AgentSessionOptionRejectedError(error)
     }
     throw error
+  } finally {
+    finishClaudeInputWrite(session, mutationSequence)
   }
-  // apply_flag_settings answers `success` for an effort it then ignores, so the
-  // absence of a throw proves nothing. Ask what the child actually holds.
-  const adopted =
-    input.key === 'effort' && !UNREPORTED_EFFORTS.has(input.value)
-      ? await session.connection
-          .getSettings({ timeoutMs })
-          .then(readClaudeSettingsEffort)
-          .catch(() => null)
-      : null
-  if (mutationSequence !== session.optionMutationSequence) {
-    return Object.fromEntries(session.options)
-  }
-  // A disagreement stops main vouching for the value, it does not veto the write:
-  // the pre-flight guard already refuses levels the model advertises no control
-  // for, and no other client refuses on a readback. Keep the child's own answer so
-  // the disagreement survives as the level a later read falls back to.
-  if (adopted !== null && adopted !== input.value) {
-    session.reportedOptions.effort = adopted
-  }
-  session.options.set(input.key, input.value)
-  // Only a readback that agreed is adoption evidence; one that disagreed or could
-  // not be taken records the value but must not also claim the provider vouched for it.
-  if (adopted !== null && adopted === input.value) {
-    session.confirmedOptions.add(input.key)
-  } else {
+  if (mutationSequence === session.optionMutationSequence) {
+    session.options.set(input.key, input.value)
     session.confirmedOptions.delete(input.key)
-  }
-  // The effort readback was taken under the old model, so a model switch retires
-  // it: the child keeps the value but nothing has reported the new model holding
-  // it, and vouching for it would show a confirmed effort no readback covers.
-  if (input.key === 'model') {
-    session.confirmedOptions.delete('effort')
+    if (input.key === 'model') {
+      session.confirmedOptions.delete('effort')
+      session.confirmedOptions.delete('fastMode')
+    }
+    void confirmClaudeOption(session, input, mutationSequence, timeoutMs).catch(() => {})
   }
   return Object.fromEntries(session.options)
 }
 
-export async function restoreClaudeStructuredSessionOptions(
+async function confirmClaudeOption(
   session: ClaudeSession,
+  input: { key: string; value: string },
+  mutationSequence: number,
   timeoutMs: number | undefined
 ): Promise<void> {
-  // Any write that was already in flight belongs to the previous acquisition
-  // state and must not repopulate this map after restore starts.
-  session.optionMutationSequence += 1
-  // The fence bump is not a write, so the report the session already holds is still
-  // current as of this instant; leaving the stamp behind would make every restored
-  // session read as unconfirmed until its next turn.
-  session.reportedModelMutation = session.optionMutationSequence
-  const options = [...session.options.entries()]
-  session.options.clear()
-  for (const [key, value] of options) {
-    try {
-      await setClaudeStructuredOption(session, { key, value }, timeoutMs)
-    } catch (error) {
-      if (!isAgentSessionOptionRejectedError(error)) {
-        throw error
-      }
-      // A stale or unavailable preference must not poison every future acquire;
-      // the provider's current value remains authoritative and is re-persisted.
-      session.restoreSkippedOptions.add(key)
+  const token = { pending: false }
+  session.settingsObservation = token
+  const settings =
+    (input.key === 'effort' && input.value !== 'max') || input.key === 'fastMode'
+      ? await session.connection.getSettings({ timeoutMs }).catch(() => null)
+      : null
+  if (
+    session.connection.closed ||
+    session.settingsObservation !== token ||
+    mutationSequence !== session.optionMutationSequence ||
+    settings === null
+  ) {
+    return
+  }
+  observeClaudeSettingsApplied(session, settings)
+  const adopted =
+    input.key === 'fastMode'
+      ? readClaudeSettingsFastMode(settings)
+      : readClaudeSettingsEffort(settings)
+  const decoded =
+    input.key === 'fastMode'
+      ? decodeStructuredAgentSessionOptionValue('fastMode', input.value)
+      : input.value
+  if (input.key === 'fastMode' && typeof adopted === 'boolean') {
+    session.reportedOptions.fastMode = adopted
+    if (!adopted) {
+      delete session.fastModeReportedMutation
     }
+  } else if (typeof adopted === 'string' && adopted !== decoded) {
+    session.reportedOptions.effort = adopted
+  }
+  if (adopted !== null && adopted === decoded) {
+    session.confirmedOptions.add(input.key)
   }
 }

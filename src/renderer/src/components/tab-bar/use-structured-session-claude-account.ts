@@ -1,7 +1,10 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { getRuntimeEnvironmentIdForWorktree } from '@/lib/worktree-runtime-owner'
-import { getActiveRuntimeTarget } from '@/runtime/runtime-rpc-client'
+import { getRuntimeTargetForWorktreeOwner } from '@/lib/file-owner-runtime-target'
+import {
+  runtimeTargetEnvironmentId,
+  runtimeTargetForOwnerEnvironment
+} from '@/runtime/runtime-client-target'
 import { getStructuredAgentSessionStatusFeed } from '@/runtime/structured-agent-session-status-feed'
 import { useAppStore } from '../../store'
 import { findTabAndWorktree } from '../../store/slices/tab-group-state'
@@ -14,17 +17,15 @@ export function useStructuredSessionClaudeAccount(
   const { sessionId, environmentId } = useAppStore(
     useShallow((state) => {
       const tab = findTabAndWorktree(state.unifiedTabsByWorktree, unifiedTabId)?.tab
+      const owner = tab ? getRuntimeTargetForWorktreeOwner(state, tab.worktreeId) : null
       return {
         sessionId: tab?.contentType === 'agent-session' ? tab.entityId : null,
-        environmentId: tab ? getRuntimeEnvironmentIdForWorktree(state, tab.worktreeId) : null
+        environmentId: tab ? runtimeTargetEnvironmentId(owner ?? { kind: 'local' }) : null
       }
     })
   )
   const feed = useMemo(
-    () =>
-      getStructuredAgentSessionStatusFeed(
-        getActiveRuntimeTarget({ activeRuntimeEnvironmentId: environmentId })
-      ),
+    () => getStructuredAgentSessionStatusFeed(runtimeTargetForOwnerEnvironment(environmentId)),
     [environmentId]
   )
   const accountId = useSyncExternalStore(

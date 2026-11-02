@@ -1,4 +1,5 @@
 import type { OrchestrationDb } from '../orchestration-db'
+import { OUTSTANDING_MAILBOX_INDEX_SQL } from './migrate-v41'
 
 export function hasColumn(this: OrchestrationDb, table: string, column: string): boolean {
   const rows = this.db.pragma(`table_info(${table})`) as { name: string }[]
@@ -6,13 +7,16 @@ export function hasColumn(this: OrchestrationDb, table: string, column: string):
 }
 
 export function createMailboxDeliveryIndexesIfPossible(this: OrchestrationDb): void {
+  if (
+    ['assignee_orca_session_id', 'status', 'completed_at'].every((column) =>
+      this.hasColumn('dispatch_contexts', column)
+    )
+  ) {
+    this.db.exec(`CREATE INDEX IF NOT EXISTS idx_dispatch_session_presentation
+      ON dispatch_contexts(status, completed_at) WHERE assignee_orca_session_id IS NOT NULL`)
+  }
   if (this.hasColumn('deliveries', 'mailbox_handle')) {
-    // Excluding '' trades the pre-v34 per-run one-outstanding backstop for downgraded binaries; the
-    // app-level BEGIN IMMEDIATE still serializes one process.
-    this.db.exec(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_deliveries_one_outstanding
-        ON deliveries(mailbox_handle) WHERE status = 'outstanding' AND mailbox_handle != '';
-    `)
+    this.db.exec(OUTSTANDING_MAILBOX_INDEX_SQL)
   }
   const hasDeliveredAt = this.hasColumn('messages', 'delivered_at')
   if (hasDeliveredAt) {
@@ -60,7 +64,7 @@ export function createMailboxDeliveryIndexesIfPossible(this: OrchestrationDb): v
   `)
 }
 
-// Why: sqlite_master holds the table's CREATE SQL incl. the CHECK — cheapest reliable probe for whether it already allows 'heartbeat'.
+// Probe sqlite_master's CHECK to verify heartbeat support without rebuilding.
 export function messagesTypeCheckAllowsHeartbeat(this: OrchestrationDb): boolean {
   const row = this.db
     .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'messages'")

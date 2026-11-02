@@ -6,10 +6,12 @@ import { createTabsFocusActions } from './tabs-focus-actions'
 import { createTabsCloseActions } from './tabs-close-actions'
 import { createTabsBulkCloseActions } from './tabs-bulk-close-actions'
 import { createTabsLabelActions } from './tabs-label-actions'
+import { createTabsClaudeAccountActions } from './tabs-claude-account-actions'
 import { createTabsGroupActions } from './tabs-group-actions'
 import { createTabsMoveActions } from './tabs-move-actions'
 import { createTabsDropActions } from './tabs-drop-actions'
-import { createTabsSecondaryActions } from './tabs-secondary-actions'
+import { createTabsSplitRatioActions } from './tabs-split-ratio-actions'
+import { createTabsDragPreviewActions } from './tabs-drag-preview-actions'
 import { createTabsSessionActions } from './tabs-session-actions'
 
 export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, get) => ({
@@ -22,9 +24,11 @@ export const createTabsSlice: StateCreator<AppState, [], [], TabsSlice> = (set, 
   ...createTabsCloseActions(set, get),
   ...createTabsBulkCloseActions(set, get),
   ...createTabsLabelActions(set, get),
+  ...createTabsClaudeAccountActions(set),
   ...createTabsGroupActions(set, get),
   ...createTabsMoveActions(set, get),
   ...createTabsDropActions(set, get),
-  ...createTabsSecondaryActions(set, get),
+  ...createTabsSplitRatioActions(set),
+  ...createTabsDragPreviewActions(set),
   ...createTabsSessionActions(set, get)
 })

@@ -38,8 +38,7 @@ export function ProviderDetailsMenu({
   open?: boolean
   onOpenChange?: (open: boolean) => void
   children?: React.ReactNode
-  // When set, render as a drill-in submenu (used by the consolidated Usage
-  // popover) with triggerContent as the full-width row instead of a segment.
+  // Drill into this provider from UsageRosterPanel using a full-width trigger row.
   asSubmenu?: boolean
   triggerContent?: React.ReactNode
   // Overrides the default full-width trigger styling when triggerContent is a compact control.
@@ -131,8 +130,6 @@ export function ProviderDetailsMenu({
     </DropdownMenu>
   )
 }
-
-export const CLOSE_ALL_CONTEXT_MENUS_EVENT = 'orca-close-all-context-menus'
 
 export function useStatusBarMenuFocusHandoff(): {
   reset: () => void

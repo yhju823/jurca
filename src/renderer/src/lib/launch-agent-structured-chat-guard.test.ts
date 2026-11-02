@@ -1,188 +1,367 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  mockCreateTab,
+  mockCreateUnifiedTab,
+  mockWaitForAgentReady,
+  mockPasteDraftWhenAgentReady,
+  mockCreateStructuredCodexSessionLaunchIntent,
+  mockRetryStructuredAgentSessionLaunchIntent,
+  mockLaunchStructuredCodexSession,
+  mockRefreshLocalStructuredSessionTabs,
+  mockToastError,
+  mockCallStructuredAgentSession,
+  mockCreateSupport,
+  structuredLaunchIntent,
+  store,
+  structuredLaunchErrorMocks,
+  setHostCapabilities
+} from './launch-agent-structured-chat-test-fixture'
+import type * as PickerMenu from '@/components/agent/AgentLaunchPickerMenu'
+import type * as Dropdown from '@/components/ui/dropdown-menu'
+import type * as Tooltip from '@/components/ui/tooltip'
+import type * as QuickLaunch from '@/components/tab-bar/QuickLaunchButton'
+import { createElement } from 'react'
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { buildNewTabAgentMenuRows } from '../../../shared/agent-launch-picker-rows'
+import type * as StructuredLaunch from './launch-structured-agent-session'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mockCreateTab = vi.fn()
-const mockSetTabViewMode = vi.fn()
-const mockWaitForAgentReady = vi.fn()
-const mockPasteDraftWhenAgentReady = vi.fn()
-const mockMarkNativeChatLaunchPromptFailed = vi.fn()
-const mockCreateStructuredCodexSessionLaunchIntent = vi.fn()
-const mockAbandonStructuredAgentSessionLaunchIntent = vi.fn()
-const mockLaunchStructuredCodexSession = vi.fn()
-const mockRefreshLocalStructuredSessionTabs = vi.fn()
-const mockToastError = vi.fn()
-const mockCallStructuredAgentSession = vi.fn()
-const STRUCTURED_HOST_CAPABILITIES = ['agent-session.structured.v1']
-let hostCapabilities: readonly string[] | null = STRUCTURED_HOST_CAPABILITIES
+const launchErrorMocks = structuredLaunchErrorMocks()
 
-function structuredLaunchIntent(worktreeId: string, sessionId = 'codex-session-1') {
-  return {
-    sessionId,
-    worktreeId,
-    params: {
-      envelope: {
-        sessionId,
-        clientOperationId: `operation-${sessionId}`,
-        expectedRuntimeFence: null,
-        payloadFingerprint: 'f'.repeat(64)
-      },
-      worktree: `id:${worktreeId}`,
-      agent: 'codex' as const
-    }
-  }
-}
-
-const store = {
-  activeRepoId: 'repo-1',
-  activeWorktreeId: 'wt-1',
-  settings: {
-    agentCmdOverrides: {},
-    agentDefaultArgs: {},
-    agentDefaultEnv: {},
-    activeRuntimeEnvironmentId: null,
-    experimentalNativeChat: true,
-    experimentalStructuredNativeChat: true,
-    openAgentTabsInChatByDefault: true,
-    nativeChatSessionOptions: undefined as
-      | Record<
-          string,
-          { model?: string; valuesByModel?: Record<string, Record<string, string | boolean>> }
-        >
-      | undefined
-  },
-  projects: [{ id: 'repo-1', localWindowsRuntimePreference: { kind: 'inherit-global' as const } }],
-  repos: [{ id: 'repo-1', connectionId: null as string | null, path: '/repo' }],
-  sshConnectionStates: new Map(),
-  transientClearedAgentStatusConnectionIds: {},
-  worktreesByRepo: {
-    'repo-1': [{ id: 'wt-1', repoId: 'repo-1', projectId: 'repo-1', path: '/repo/worktree' }]
-  },
-  detectedWorktreesByRepo: {},
-  allWorktrees: vi.fn(() => store.worktreesByRepo['repo-1']),
-  tabsByWorktree: { 'wt-1': [{ id: 'tab-1' }] },
-  unifiedTabsByWorktree: {} as Record<
-    string,
-    { contentType: string; entityId: string; worktreeId: string }[]
-  >,
-  openFiles: [] as { id: string; worktreeId: string }[],
-  browserTabsByWorktree: {} as Record<string, { id: string }[]>,
-  tabBarOrderByWorktree: {} as Record<string, string[]>,
-  terminalLayoutsByTabId: {},
-  ptyIdsByTabId: {},
-  createTab: mockCreateTab,
-  closeTab: vi.fn(),
-  queueTabStartupCommand: vi.fn(),
-  setActiveTabType: vi.fn(),
-  setTabViewMode: mockSetTabViewMode,
-  setTabBarOrder: vi.fn(),
-  setAgentStatus: vi.fn(),
-  seedNativeChatLaunchPrompt: vi.fn(),
-  seedNativeChatLaunchDraft: vi.fn(),
-  markNativeChatLaunchPromptFailed: mockMarkNativeChatLaunchPromptFailed
-}
-
-vi.mock('@/store', () => ({ useAppStore: { getState: () => store } }))
-vi.mock('sonner', () => ({ toast: { message: vi.fn(), error: mockToastError } }))
-vi.mock('@/components/tab-bar/reconcile-order', () => ({ reconcileTabOrder: vi.fn(() => []) }))
-vi.mock('@/lib/agent-paste-draft', () => ({
-  pasteDraftWhenAgentReady: mockPasteDraftWhenAgentReady
-}))
-vi.mock('@/lib/agent-ready-wait', () => ({ waitForAgentReady: mockWaitForAgentReady }))
-vi.mock('@/lib/telemetry', () => ({
-  track: vi.fn(),
-  tuiAgentToAgentKind: (agent: string) => agent
-}))
-vi.mock('@/runtime/web-runtime-session', () => ({
-  createWebRuntimeSessionTerminal: vi.fn(),
-  createWebRuntimeAgentSessionTerminalWithLaunchDraft: vi.fn(),
-  isWebRuntimeSessionActive: vi.fn(() => false),
-  isWebTerminalSurfaceTabId: vi.fn(() => false)
-}))
-vi.mock('@/lib/launch-structured-agent-session', () => {
-  class StructuredAgentSessionCreateRefusalError extends Error {}
-  return {
-    createStructuredAgentSessionLaunchIntent: mockCreateStructuredCodexSessionLaunchIntent,
-    abandonStructuredAgentSessionLaunchIntent: mockAbandonStructuredAgentSessionLaunchIntent,
-    launchStructuredAgentSession: mockLaunchStructuredCodexSession,
-    StructuredAgentSessionCreateRefusalError
-  }
-})
-vi.mock('@/runtime/local-structured-session-tabs-sync', () => ({
-  refreshLocalStructuredSessionTabs: mockRefreshLocalStructuredSessionTabs,
-  LOCAL_STRUCTURED_SESSION_OWNER: 'local-structured-session'
-}))
-vi.mock('@/runtime/local-runtime-capabilities', () => ({
-  readLocalRuntimeCapabilitiesOrUnknown: () => hostCapabilities
-}))
-vi.mock('@/lib/worktree-runtime-owner', () => ({
-  getExecutionHostIdForWorktree: () =>
-    store.repos[0]?.connectionId ? `ssh:${store.repos[0].connectionId}` : 'local',
-  getRuntimeEnvironmentIdForWorktree: () => null
-}))
-vi.mock('@/runtime/structured-agent-session-client', () => ({
-  callStructuredAgentSession: mockCallStructuredAgentSession
-}))
-
-/** Structured adoption creates the tab in terminal mode and flips it to chat once
- *  Codex is ready; the bridge stamps `viewMode: 'chat'` on the tab up front. That
- *  difference is the only observable signal that the availability guard ran. */
+// No initial chat mode proves availability rejection preceded terminal-tab adoption.
 describe('structured chat adoption guard on the launch path', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    store.unifiedTabsByWorktree = {
-      'wt-1': [{ contentType: 'agent-session', entityId: 'codex-session-1', worktreeId: 'wt-1' }]
-    }
-    store.repos = [{ id: 'repo-1', connectionId: null, path: '/repo' }]
-    store.projects = [{ id: 'repo-1', localWindowsRuntimePreference: { kind: 'inherit-global' } }]
-    mockCreateTab.mockReturnValue({ id: 'tab-1' })
-    mockWaitForAgentReady.mockResolvedValue({ ready: true, reason: 'foreground-match' })
-    mockPasteDraftWhenAgentReady.mockResolvedValue(true)
-    mockCreateStructuredCodexSessionLaunchIntent.mockImplementation((worktreeId: string) =>
-      structuredLaunchIntent(worktreeId)
-    )
-    mockLaunchStructuredCodexSession.mockResolvedValue({
-      sessionId: 'codex-session-1',
-      fence: 1
+  let restoreCatalogStore: (() => void) | undefined
+  beforeEach(async () => {
+    const { registerStructuredSelectionCatalogStore } =
+      await import('./structured-agent-session-selection-controller')
+    restoreCatalogStore = registerStructuredSelectionCatalogStore({
+      read: () => ({ ...store, runtimeEnvironmentCatalogHydrated: true }),
+      subscribe: () => () => {}
     })
-    mockCallStructuredAgentSession.mockResolvedValue({
-      ok: true,
-      page: { fence: 1 },
-      value: { submission: { dispatchState: 'accepted' } }
-    })
-    mockRefreshLocalStructuredSessionTabs.mockResolvedValue([
-      {
-        worktree: 'wt-1',
-        tabs: [{ type: 'agent-session', sessionId: 'codex-session-1' }]
-      }
-    ])
-    mockToastError.mockReset()
-    hostCapabilities = STRUCTURED_HOST_CAPABILITIES
-    store.settings.openAgentTabsInChatByDefault = true
-    store.settings.nativeChatSessionOptions = undefined
   })
+  afterEach(async () => {
+    cleanup()
+    vi.restoreAllMocks()
+    const { cancelStructuredAgentLaunch, retireStructuredAgentSessionLaunchCancellationTombstone } =
+      await import('./structured-agent-session-launch')
+    for (const sessionId of ['codex-session-1', 'codex-session-2']) {
+      cancelStructuredAgentLaunch('wt-1', sessionId)
+      retireStructuredAgentSessionLaunchCancellationTombstone('wt-1', sessionId)
+    }
+    restoreCatalogStore?.()
+  })
+
+  let pickerMenu: typeof PickerMenu
+  let dropdown: typeof Dropdown
+  let tooltip: typeof Tooltip
+  let quickLaunch: typeof QuickLaunch
+  let actual: typeof StructuredLaunch
+  beforeAll(async () => {
+    actual = await vi.importActual<typeof StructuredLaunch>('./launch-structured-agent-session')
+    ;[pickerMenu, dropdown, tooltip, quickLaunch] = await Promise.all([
+      import('@/components/agent/AgentLaunchPickerMenu'),
+      import('@/components/ui/dropdown-menu'),
+      import('@/components/ui/tooltip'),
+      import('@/components/tab-bar/QuickLaunchButton')
+    ])
+  })
+
+  it.each(
+    (['local', 'runtime:web-runtime'] as const).flatMap((host) =>
+      (
+        [
+          ['claude', 'success'],
+          ['claude', 'refusal'],
+          ['claude', 'failure'],
+          ['codex', 'success'],
+          ['codex', 'refusal'],
+          ['codex', 'failure']
+        ] as const
+      ).map(([agent, outcome]) => ({ host, agent, outcome }))
+    )
+  )(
+    'keeps ordinary and picker $agent Chat inputs and $outcome endpoint outcomes equivalent on $host',
+    async ({ host, agent, outcome }) => {
+      store.settings.activeRuntimeEnvironmentId = host === 'local' ? null : 'web-runtime'
+      const { captureNativeChatComposerFocusIntent } =
+        await import('@/components/native-chat/use-native-chat-composer-reveal-focus')
+      const { AgentLaunchPickerMenu } = pickerMenu
+      const { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } = dropdown
+      const { TooltipProvider } = tooltip
+      const { useTabAgentMenuLaunch } = quickLaunch
+      const launcher = await import('./launch-agent-in-new-tab')
+      const dispatch = vi.spyOn(launcher, 'launchAgentInNewTab')
+      const { launchAgentInNewTab } = launcher
+      const { resetStructuredAgentLaunchRegistryForTests } =
+        await import('./agent-session/launch/structured-agent-session-launch-registry')
+      const { resetStructuredAgentLaunchPersistenceForTests } =
+        await import('./agent-session/launch/structured-agent-session-launch-persistence')
+      const { agentPickerChoiceSeeds, agentPickerEntriesFromRows } =
+        await import('../../../shared/agent-launch-picker')
+      store.settings.nativeChatSessionOptions = {
+        [agent]: {
+          model: 'saved-unknown-model',
+          valuesByModel: { 'saved-unknown-model': { effort: 'high' } }
+        }
+      }
+      store.settings.nativeChatProviders = { [agent]: false }
+      const rows = buildNewTabAgentMenuRows({
+        settings: store.settings,
+        detectedOnHost: [agent],
+        chatAgents: [agent],
+        hostChatAnswer: () => 'yes',
+        chatProgram: () => 'available'
+      }).map((row) => ({ ...row, executionHostId: host }))
+      expect(rows).toEqual([{ agent, kind: 'cli', chat: true, executionHostId: host }])
+      const entry = agentPickerEntriesFromRows(
+        rows,
+        [agent],
+        (selected) => agentPickerChoiceSeeds(selected, store.settings),
+        (selected) => selected
+      )[0]
+      expect(entry.defaultSurface).toBe('terminal')
+      expect(entry.surfaces).toEqual(['chat', 'terminal'])
+      Object.assign(entry, {
+        defaultsPending: true,
+        structuredDefaultsPending: true,
+        arguments: undefined,
+        terminal: {},
+        structured: {}
+      })
+      // The searched setup matches the saved choices so endpoint parity includes search intent.
+      entry.catalog = {
+        origin: 'probe',
+        fetchedAt: 1,
+        models: [
+          {
+            id: 'saved-unknown-model',
+            label: 'Saved model',
+            isDefault: true,
+            efforts: [{ value: 'high', label: 'High' }]
+          }
+        ]
+      }
+      function Menu() {
+        const runLaunch = useTabAgentMenuLaunch({
+          worktreeId: 'wt-1',
+          groupId: 'group-1',
+          onFocusTerminal: () => {}
+        })
+        return createElement(
+          TooltipProvider,
+          null,
+          createElement(
+            DropdownMenu,
+            { defaultOpen: true, modal: false },
+            createElement(DropdownMenuTrigger, null, 'New tab'),
+            createElement(
+              DropdownMenuContent,
+              null,
+              createElement(AgentLaunchPickerMenu, {
+                entries: [entry],
+                runLaunch,
+                model: {
+                  state: 'settled',
+                  rows,
+                  detection: {
+                    detectedIds: [agent],
+                    isLoading: false,
+                    isRefreshing: false,
+                    detectionFailed: false,
+                    needsServerUpdate: false,
+                    refresh: async () => [agent]
+                  }
+                }
+              })
+            )
+          )
+        )
+      }
+      mockCreateStructuredCodexSessionLaunchIntent.mockImplementation(
+        (worktreeId, selectedAgent, host, resume, seed) => {
+          const intent = actual.createStructuredAgentSessionLaunchIntent(
+            worktreeId,
+            selectedAgent,
+            host,
+            resume,
+            seed,
+            false
+          )
+          return {
+            ...intent,
+            sessionId: 'codex-session-1',
+            params: {
+              ...intent.params,
+              envelope: structuredLaunchIntent(worktreeId).params.envelope
+            }
+          }
+        }
+      )
+      const error =
+        outcome === 'refusal'
+          ? new launchErrorMocks.StructuredAgentSessionCreateRefusalError('provider unavailable')
+          : new Error('connection failed')
+      const perform = async (picker: false | 'ordinary' | 'searched') => {
+        resetStructuredAgentLaunchRegistryForTests()
+        resetStructuredAgentLaunchPersistenceForTests()
+        mockLaunchStructuredCodexSession.mockClear()
+        mockCreateTab.mockClear()
+        mockToastError.mockClear()
+        if (outcome === 'failure') {
+          store.unifiedTabsByWorktree = {}
+          mockRefreshLocalStructuredSessionTabs.mockResolvedValue([])
+        }
+        const preparationErrors: unknown[] = []
+        mockLaunchStructuredCodexSession.mockImplementation(async (intent) => {
+          await Promise.resolve()
+          intent.createMessageSupport = true
+          try {
+            expect(intent.prepareCreate).toBeTypeOf('function')
+            intent.prepareCreate!(false)
+            expect(intent.createPrepared).toBe(true)
+          } catch (error) {
+            preparationErrors.push(error instanceof Error ? error.stack : error)
+            throw error
+          }
+          if (outcome !== 'success') {
+            throw error
+          }
+          return { sessionId: intent.sessionId, fence: 1 }
+        })
+        dispatch.mockClear()
+        if (picker) {
+          const view = render(createElement(Menu))
+          if (picker === 'searched') {
+            fireEvent.change(view.getByPlaceholderText('Search agents and setups…'), {
+              target: { value: 'saved-unknown-model high' }
+            })
+          }
+          fireEvent.click(
+            document.querySelector<HTMLButtonElement>(`button[aria-label="Configure ${agent}"]`)!
+          )
+          expect(mockLaunchStructuredCodexSession).not.toHaveBeenCalled()
+          expect(document.querySelector('textarea')).toHaveProperty('disabled', true)
+          expect(document.body.textContent).toContain('Launch terminal')
+          expect(
+            [...document.querySelectorAll('button')].find(
+              (button) => button.textContent === 'Launch terminal'
+            )?.className
+          ).toContain('bg-primary')
+          fireEvent.click(
+            [...document.querySelectorAll('button')].find(
+              (button) => button.textContent === 'Launch chat'
+            )!
+          )
+        } else {
+          launchAgentInNewTab({
+            requestId: `equivalent-${agent}-${outcome}`,
+            agent,
+            worktreeId: 'wt-1',
+            groupId: 'group-1',
+            requestedSurface: 'chat',
+            selectedExecutionHostId: host,
+            focusIntent: captureNativeChatComposerFocusIntent()
+          })
+        }
+        const call = dispatch.mock.results.at(-1)
+        const result = call?.type === 'return' ? call.value : undefined
+        const settlement = await result?.structuredSettlement
+        cleanup()
+        expect(preparationErrors).toEqual([])
+        const intent = mockLaunchStructuredCodexSession.mock.calls[0]?.[0]
+        return {
+          surface: result?.surface,
+          settlement,
+          target: intent?.target,
+          params: intent?.params,
+          seed: intent?.seedOptions,
+          explicit: intent?.explicitLaunchOptions,
+          terminalCalls: mockCreateTab.mock.calls,
+          errors: mockToastError.mock.calls
+        }
+      }
+      const ordinary = await perform(false)
+      const picker = await perform('ordinary')
+      expect(picker).toEqual(ordinary)
+      const searched = await perform('searched')
+      expect(searched).toMatchObject({
+        surface: ordinary.surface,
+        settlement: ordinary.settlement,
+        target: ordinary.target,
+        errors: ordinary.errors,
+        terminalCalls: []
+      })
+      expect(searched.params).toMatchObject({
+        agent,
+        worktree: 'id:wt-1',
+        options: { model: 'saved-unknown-model', effort: 'high' }
+      })
+      expect(searched.explicit).toMatchObject({ model: 'saved-unknown-model', effort: 'high' })
+      dispatch.mockRestore()
+      expect(picker.target).toEqual(
+        host === 'local' ? { kind: 'local' } : { kind: 'environment', environmentId: 'web-runtime' }
+      )
+      expect(picker.params).toMatchObject({
+        agent,
+        worktree: 'id:wt-1'
+      })
+      expect(picker.params).not.toHaveProperty('options')
+      expect(picker.explicit).toBeUndefined()
+      if (host === 'local') {
+        expect(picker.seed).toMatchObject({ model: 'saved-unknown-model', effort: 'high' })
+      } else {
+        expect(picker.seed).toBeUndefined()
+      }
+      expect(picker.terminalCalls).toEqual([])
+      expect(picker.settlement?.kind).toBe(
+        outcome === 'success'
+          ? 'structured'
+          : outcome === 'refusal'
+            ? 'failed'
+            : 'visibility-unknown'
+      )
+    }
+  )
 
   it('takes the structured path when the chat-default view is selected', async () => {
     const { launchAgentInNewTab, shouldQueueTerminalFocusAfterMenuClose } =
       await import('./launch-agent-in-new-tab')
 
-    const result = launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    const result = launchAgentInNewTab({
+      requestId: 'request-1',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
 
     expect(result).toMatchObject({
-      tabId: null,
-      pasteDraftAfterLaunch: false,
-      focusAfterMenuClose: 'structured-session'
+      surface: { kind: 'host-published' },
+      pasteDraftAfterLaunch: false
     })
-    expect(shouldQueueTerminalFocusAfterMenuClose(result!)).toBe(false)
-    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledWith('wt-1', 'codex')
+    expect(mockCreateStructuredCodexSessionLaunchIntent).not.toHaveBeenCalled()
+    expect(shouldQueueTerminalFocusAfterMenuClose(result!)).toBe(true)
+    await expect(result?.structuredSettlement).resolves.toEqual({
+      kind: 'structured',
+      sessionId: 'codex-session-1'
+    })
+    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledWith(
+      'wt-1',
+      'codex',
+      'local',
+      undefined,
+      undefined,
+      undefined
+    )
     expect(mockLaunchStructuredCodexSession).toHaveBeenCalledWith(
-      expect.objectContaining({ worktreeId: 'wt-1' })
+      expect.objectContaining({ worktreeId: 'wt-1' }),
+      expect.any(Function),
+      false,
+      expect.any(Function)
     )
     expect(mockCreateTab).not.toHaveBeenCalled()
     expect(mockWaitForAgentReady).not.toHaveBeenCalled()
   })
 
-  // Routing only: the host seeds the saved values, so preservation is pinned there.
   it('takes the structured path when a Codex model and effort are already saved', async () => {
     store.settings.nativeChatSessionOptions = {
       codex: {
@@ -192,70 +371,118 @@ describe('structured chat adoption guard on the launch path', () => {
     }
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    const result = launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    const result = launchAgentInNewTab({
+      requestId: 'request-2',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
 
-    expect(result).toMatchObject({ tabId: null, focusAfterMenuClose: 'structured-session' })
-    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledWith('wt-1', 'codex')
+    expect(result).toMatchObject({ surface: { kind: 'host-published' } })
+    await result?.structuredSettlement
+    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledWith(
+      'wt-1',
+      'codex',
+      'local',
+      undefined,
+      undefined,
+      undefined
+    )
     expect(mockCreateTab).not.toHaveBeenCalled()
   })
 
   it('takes the structured path for Claude, naming Claude as the create provider', async () => {
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    const result = launchAgentInNewTab({ agent: 'claude', worktreeId: 'wt-1' })
+    const result = launchAgentInNewTab({
+      requestId: 'request-3',
+      agent: 'claude',
+      worktreeId: 'wt-1'
+    })
 
-    expect(result).toMatchObject({ tabId: null, focusAfterMenuClose: 'structured-session' })
-    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledWith('wt-1', 'claude')
+    expect(result).toMatchObject({ surface: { kind: 'host-published' } })
+    await result?.structuredSettlement
+    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledWith(
+      'wt-1',
+      'claude',
+      'local',
+      undefined,
+      undefined,
+      undefined
+    )
     expect(mockCreateTab).not.toHaveBeenCalled()
+  })
+
+  // WSL-bound Claude accounts must decline before opening a chat that could only fail Retry.
+  it('opens the terminal, and no chat, when this machine declines the chat', async () => {
+    store.unifiedTabsByWorktree = {}
+    mockCreateSupport.mockResolvedValue({ supported: false, reason: 'wsl' })
+    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
+
+    const result = launchAgentInNewTab({
+      requestId: 'request-declined',
+      agent: 'claude',
+      worktreeId: 'wt-1',
+      prompt: 'start this task',
+      promptDelivery: 'submit-after-ready'
+    })
+
+    expect(mockCreateTab).not.toHaveBeenCalled()
+    await expect(result?.structuredSettlement).resolves.toEqual({ kind: 'terminal' })
+    await expect(result?.promptDeliveryResult).resolves.toEqual({
+      delivered: true,
+      failureNotified: false
+    })
+    expect(mockCreateTab).toHaveBeenCalledOnce()
+    expect(mockPasteDraftWhenAgentReady).toHaveBeenCalledOnce()
+    expect(mockPasteDraftWhenAgentReady).toHaveBeenCalledWith(
+      expect.objectContaining({ content: 'start this task' })
+    )
+    expect(mockCreateStructuredCodexSessionLaunchIntent).not.toHaveBeenCalled()
+    expect(mockLaunchStructuredCodexSession).not.toHaveBeenCalled()
+    expect(mockCreateUnifiedTab).not.toHaveBeenCalled()
+    expect(localStorage.length).toBe(0)
+    expect(mockToastError).not.toHaveBeenCalled()
   })
 
   it('keeps a native-chat agent with no structured adapter on the terminal-backed path', async () => {
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    launchAgentInNewTab({ agent: 'openclaude', worktreeId: 'wt-1' })
+    launchAgentInNewTab({ requestId: 'request-4', agent: 'openclaude', worktreeId: 'wt-1' })
 
     expect(mockCreateStructuredCodexSessionLaunchIntent).not.toHaveBeenCalled()
     expect(mockCreateTab).toHaveBeenCalled()
   })
 
-  it('fails a Claude launch closed to the terminal when the host declines create support', async () => {
-    const { StructuredAgentSessionCreateRefusalError } =
-      await import('./launch-structured-agent-session')
-    mockLaunchStructuredCodexSession.mockRejectedValueOnce(
-      new StructuredAgentSessionCreateRefusalError('structured_agent_session_unsupported')
-    )
-    const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
-
-    const result = launchAgentInNewTab({ agent: 'claude', worktreeId: 'wt-1' })
-
-    expect(result).toMatchObject({ tabId: null })
-    await vi.waitFor(() => expect(mockCreateTab).toHaveBeenCalledOnce())
-    expect(mockToastError).not.toHaveBeenCalled()
-  })
-
   it.each([[], null])(
     'preserves terminal-backed launches with capability answer %s',
     async (capabilities) => {
-      hostCapabilities = capabilities
+      setHostCapabilities(capabilities)
       const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-      launchAgentInNewTab({ agent: 'claude', worktreeId: 'wt-1' })
-      launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+      const launches = [
+        launchAgentInNewTab({ requestId: 'request-5', agent: 'claude', worktreeId: 'wt-1' }),
+        launchAgentInNewTab({ requestId: 'request-6', agent: 'codex', worktreeId: 'wt-1' })
+      ]
+      // With no answer yet, each launch waits (bounded) for the runtime before opening its terminal.
+      await Promise.all(launches.map((launch) => launch?.structuredSettlement))
 
       expect(mockCreateStructuredCodexSessionLaunchIntent).not.toHaveBeenCalled()
       expect(mockCreateTab).toHaveBeenCalledTimes(2)
     }
   )
 
-  /** The toggle is hidden under Terminal chat but its persisted value survives, so the launch
-   *  path must re-check the default view rather than trust a stale opt-in. */
+  // Recheck persisted opt-in against current default view; the hidden toggle can remain enabled under Terminal chat.
   it('ignores a stale structured opt-in while the default view is Terminal chat', async () => {
-    store.settings.openAgentTabsInChatByDefault = false
+    store.settings.experimentalNativeChat = false
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    const result = launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    const result = launchAgentInNewTab({
+      requestId: 'request-7',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
 
-    expect(result?.tabId).toBe('tab-1')
+    expect(result?.surface).toEqual({ kind: 'local-terminal', tabId: 'tab-1' })
     expect(mockLaunchStructuredCodexSession).not.toHaveBeenCalled()
     expect(mockCreateTab).toHaveBeenCalledWith(
       'wt-1',
@@ -265,22 +492,36 @@ describe('structured chat adoption guard on the launch path', () => {
     )
   })
 
-  it('falls back to the preserved terminal launch on a definitive refusal', async () => {
+  it('does not open a terminal on a definitive refusal', async () => {
     const { StructuredAgentSessionCreateRefusalError } =
       await import('./launch-structured-agent-session')
-    mockLaunchStructuredCodexSession.mockRejectedValueOnce(
-      new StructuredAgentSessionCreateRefusalError('provider unavailable')
-    )
+    const refusal = new StructuredAgentSessionCreateRefusalError('provider unavailable')
+    mockLaunchStructuredCodexSession.mockRejectedValueOnce(refusal)
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    const result = launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    const result = launchAgentInNewTab({
+      requestId: 'request-8',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
 
-    expect(result).toMatchObject({ tabId: null, pasteDraftAfterLaunch: false })
-    await vi.waitFor(() => expect(mockCreateTab).toHaveBeenCalledOnce())
+    expect(result).toMatchObject({
+      surface: { kind: 'host-published' },
+      pasteDraftAfterLaunch: false
+    })
+    await expect(result?.structuredSettlement).resolves.toEqual({
+      kind: 'failed',
+      error: refusal
+    })
+    expect(mockCreateTab).not.toHaveBeenCalled()
+    expect(store.unifiedTabsByWorktree['wt-1']).toContainEqual(
+      expect.objectContaining({ contentType: 'agent-session', entityId: 'codex-session-1' })
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mockToastError).not.toHaveBeenCalled()
   })
 
-  it('reports prompt delivery from the definitive-refusal terminal fallback', async () => {
+  it('reports no prompt delivery from a definitive refusal', async () => {
     const { StructuredAgentSessionCreateRefusalError } =
       await import('./launch-structured-agent-session')
     mockLaunchStructuredCodexSession.mockRejectedValueOnce(
@@ -289,6 +530,7 @@ describe('structured chat adoption guard on the launch path', () => {
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
     const result = launchAgentInNewTab({
+      requestId: 'request-9',
       agent: 'codex',
       worktreeId: 'wt-1',
       prompt: 'start this task',
@@ -296,14 +538,17 @@ describe('structured chat adoption guard on the launch path', () => {
     })
 
     await expect(result?.promptDeliveryResult).resolves.toEqual({
-      delivered: true,
-      failureNotified: false
+      delivered: false,
+      failureNotified: true
     })
-    expect(mockCreateTab).toHaveBeenCalledOnce()
-    expect(mockPasteDraftWhenAgentReady).toHaveBeenCalledOnce()
+    await expect(result?.structuredSettlement).resolves.toMatchObject({
+      kind: 'failed'
+    })
+    expect(mockCreateTab).not.toHaveBeenCalled()
+    expect(mockPasteDraftWhenAgentReady).not.toHaveBeenCalled()
   })
 
-  it('coalesces repeated structured launches for one worktree while the host is starting', async () => {
+  it('coalesces one action delivered twice for one worktree while the host is starting', async () => {
     let resolveLaunch!: (receipt: { sessionId: string; fence: number }) => void
     mockLaunchStructuredCodexSession.mockImplementationOnce(
       () =>
@@ -311,43 +556,50 @@ describe('structured chat adoption guard on the launch path', () => {
     )
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    const first = launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
-    const second = launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    const first = launchAgentInNewTab({
+      requestId: 'double-click',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
+    const second = launchAgentInNewTab({
+      requestId: 'double-click',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
 
-    expect(first).toMatchObject({ focusAfterMenuClose: 'structured-session' })
-    expect(second).toMatchObject({ focusAfterMenuClose: 'structured-session' })
+    expect(first).toMatchObject({ surface: { kind: 'host-published' } })
+    expect(second).toMatchObject({ surface: { kind: 'host-published' } })
+    await vi.waitFor(() => expect(mockLaunchStructuredCodexSession).toHaveBeenCalledOnce())
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(mockLaunchStructuredCodexSession).toHaveBeenCalledTimes(1)
+    expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledTimes(1)
     resolveLaunch({ sessionId: 'codex-session-1', fence: 1 })
+    await Promise.all([first?.structuredSettlement, second?.structuredSettlement])
   })
 
-  it('keeps the single-flight reservation until the published tab inventory is refreshed', async () => {
+  it('settles a successful create and opens its chat without an inventory refresh', async () => {
     store.unifiedTabsByWorktree = {}
-    let resolveRefresh!: (snapshots: unknown[]) => void
-    mockRefreshLocalStructuredSessionTabs.mockImplementationOnce(
-      () => new Promise<unknown[]>((resolve) => (resolveRefresh = resolve))
-    )
-    mockLaunchStructuredCodexSession.mockResolvedValue({
-      sessionId: 'codex-session-1',
-      fence: 1
-    })
+    mockRefreshLocalStructuredSessionTabs.mockRejectedValue(new Error('inventory unavailable'))
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
-    await vi.waitFor(() => expect(mockRefreshLocalStructuredSessionTabs).toHaveBeenCalledTimes(1))
+    const result = launchAgentInNewTab({
+      requestId: 'double-click',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
 
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
-
-    expect(mockLaunchStructuredCodexSession).toHaveBeenCalledTimes(1)
-    store.unifiedTabsByWorktree['wt-1'] = [
-      { contentType: 'agent-session', entityId: 'codex-session-1', worktreeId: 'wt-1' }
-    ]
-    resolveRefresh([
-      { worktree: 'wt-1', tabs: [{ type: 'agent-session', sessionId: 'codex-session-1' }] }
-    ])
-    await vi.waitFor(() => expect(mockToastError).not.toHaveBeenCalled())
+    await expect(result?.structuredSettlement).resolves.toEqual({
+      kind: 'structured',
+      sessionId: 'codex-session-1'
+    })
+    expect(store.unifiedTabsByWorktree['wt-1']).toContainEqual(
+      expect.objectContaining({ contentType: 'agent-session', entityId: 'codex-session-1' })
+    )
+    expect(mockRefreshLocalStructuredSessionTabs).not.toHaveBeenCalled()
+    expect(mockToastError).not.toHaveBeenCalled()
   })
 
-  it('does not create a sibling when post-create visibility proof is unknown', async () => {
+  it('re-checks a chat whose visibility proof is unknown through its own Retry, with its own intent', async () => {
     store.unifiedTabsByWorktree = {}
     const firstIntent = structuredLaunchIntent('wt-1', 'codex-session-1')
     const secondIntent = structuredLaunchIntent('wt-1', 'codex-session-2')
@@ -355,59 +607,92 @@ describe('structured chat adoption guard on the launch path', () => {
       .mockReturnValueOnce(firstIntent)
       .mockReturnValueOnce(secondIntent)
     mockLaunchStructuredCodexSession
-      .mockResolvedValueOnce({ sessionId: firstIntent.sessionId, fence: 1 })
+      .mockRejectedValueOnce(new Error('response lost'))
       .mockRejectedValueOnce(new Error('response lost'))
       .mockResolvedValueOnce({ sessionId: secondIntent.sessionId, fence: 1 })
     mockRefreshLocalStructuredSessionTabs
       .mockRejectedValueOnce(new Error('inventory unavailable'))
       .mockResolvedValueOnce([])
       .mockImplementationOnce(() => {
-        // The inventory refresh also publishes the host snapshot into the renderer projection.
         store.unifiedTabsByWorktree['wt-1'] = [
-          { contentType: 'agent-session', entityId: firstIntent.sessionId, worktreeId: 'wt-1' }
+          {
+            id: `structured-agent-session-${firstIntent.sessionId}`,
+            contentType: 'agent-session',
+            entityId: firstIntent.sessionId,
+            worktreeId: 'wt-1',
+            groupId: 'group-1'
+          }
         ]
         return Promise.resolve([
           { worktree: 'wt-1', tabs: [{ type: 'agent-session', sessionId: firstIntent.sessionId }] }
         ])
       })
-      .mockResolvedValueOnce([
-        { worktree: 'wt-1', tabs: [{ type: 'agent-session', sessionId: 'codex-session-2' }] }
-      ])
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
-    await vi.waitFor(() => expect(mockToastError).toHaveBeenCalledTimes(1))
+    const unknown = launchAgentInNewTab({
+      requestId: 'request-14',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
+    await expect(unknown?.structuredSettlement).resolves.toEqual({
+      kind: 'visibility-unknown',
+      sessionId: firstIntent.sessionId
+    })
+    expect(mockCreateTab).not.toHaveBeenCalled()
+    expect(mockCreateUnifiedTab).toHaveBeenCalledWith(
+      'wt-1',
+      'agent-session',
+      expect.objectContaining({ entityId: firstIntent.sessionId })
+    )
+    expect(mockToastError).not.toHaveBeenCalled()
 
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    // A new launch would open a new chat; the unconfirmed one is re-checked by its own Retry.
+    const { retryStructuredAgentSessionLaunch } = await import('./structured-agent-session-launch')
+    expect(retryStructuredAgentSessionLaunch('wt-1', firstIntent.sessionId)).toBe(true)
     await vi.waitFor(() => expect(mockRefreshLocalStructuredSessionTabs).toHaveBeenCalledTimes(3))
 
     expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledTimes(1)
     expect(mockLaunchStructuredCodexSession).toHaveBeenCalledTimes(2)
     expect(mockLaunchStructuredCodexSession.mock.calls[0]?.[0]).toBe(firstIntent)
     expect(mockLaunchStructuredCodexSession.mock.calls[1]?.[0]).toBe(firstIntent)
+    expect(mockLaunchStructuredCodexSession.mock.calls[0]?.[2]).toBe(false)
+    expect(mockLaunchStructuredCodexSession.mock.calls[1]?.[2]).toBe(true)
+    expect(mockRetryStructuredAgentSessionLaunchIntent).not.toHaveBeenCalled()
     await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mockCallStructuredAgentSession).toHaveBeenCalledWith(
+      firstIntent.target,
+      'agentSession.history',
+      expect.objectContaining({ sessionId: firstIntent.sessionId })
+    )
 
-    // A successful retry must release the reservation so a later launch can start normally.
-    store.unifiedTabsByWorktree['wt-1'] = [
-      { contentType: 'agent-session', entityId: secondIntent.sessionId, worktreeId: 'wt-1' }
-    ]
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
-    await vi.waitFor(() => expect(mockLaunchStructuredCodexSession).toHaveBeenCalledTimes(3))
+    const next = launchAgentInNewTab({
+      requestId: 'request-15',
+      agent: 'codex',
+      worktreeId: 'wt-1'
+    })
+    await expect(next?.structuredSettlement).resolves.toEqual({
+      kind: 'structured',
+      sessionId: secondIntent.sessionId
+    })
     expect(mockCreateStructuredCodexSessionLaunchIntent).toHaveBeenCalledTimes(2)
     expect(mockLaunchStructuredCodexSession).toHaveBeenCalledTimes(3)
     expect(mockLaunchStructuredCodexSession.mock.calls[2]?.[0]).toBe(secondIntent)
+    expect(store.unifiedTabsByWorktree['wt-1']?.map((tab) => tab.entityId)).toEqual(
+      expect.arrayContaining([firstIntent.sessionId, secondIntent.sessionId])
+    )
   })
 
   it('routes an auto-submitted Codex prompt through the structured outbox', async () => {
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
     const result = launchAgentInNewTab({
+      requestId: 'request-16',
       agent: 'codex',
       worktreeId: 'wt-1',
       prompt: 'start this task'
     })
 
-    expect(result).toMatchObject({ tabId: null, focusAfterMenuClose: 'structured-session' })
+    expect(result).toMatchObject({ surface: { kind: 'host-published' } })
     await expect(result?.promptDeliveryResult).resolves.toEqual({
       delivered: true,
       failureNotified: false
@@ -415,7 +700,7 @@ describe('structured chat adoption guard on the launch path', () => {
     expect(mockCreateTab).not.toHaveBeenCalled()
   })
 
-  it('leaves a refused structured prompt queued for an explicit retry', async () => {
+  it("puts a refused structured prompt in the new chat's composer", async () => {
     mockCallStructuredAgentSession.mockResolvedValueOnce({
       ok: false,
       refusal: { code: 'agent_session_busy', message: 'busy' }
@@ -423,6 +708,7 @@ describe('structured chat adoption guard on the launch path', () => {
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
     const result = launchAgentInNewTab({
+      requestId: 'request-17',
       agent: 'codex',
       worktreeId: 'wt-1',
       prompt: 'large generated prompt',
@@ -431,7 +717,8 @@ describe('structured chat adoption guard on the launch path', () => {
 
     await expect(result?.promptDeliveryResult).resolves.toEqual({
       delivered: false,
-      failureNotified: false
+      failureNotified: false,
+      inComposer: true
     })
     expect(mockCreateTab).not.toHaveBeenCalled()
   })
@@ -440,12 +727,15 @@ describe('structured chat adoption guard on the launch path', () => {
     store.repos = [{ id: 'repo-1', connectionId: 'ssh-a', path: '/repo' }]
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    launchAgentInNewTab({ requestId: 'request-18', agent: 'codex', worktreeId: 'wt-1' })
 
-    expect(mockCreateTab).toHaveBeenCalledWith('wt-1', undefined, undefined, {
-      launchAgent: 'codex',
-      viewMode: 'chat'
-    })
+    expect(mockCreateTab).toHaveBeenCalledWith(
+      'wt-1',
+      undefined,
+      undefined,
+      expect.objectContaining({ launchAgent: 'codex' })
+    )
+    expect(mockCreateTab.mock.calls[0]?.[3]).not.toHaveProperty('viewMode')
     expect(mockWaitForAgentReady).not.toHaveBeenCalled()
   })
 
@@ -453,12 +743,15 @@ describe('structured chat adoption guard on the launch path', () => {
     store.repos = [{ id: 'repo-1', connectionId: 'runtime-ssh-a', path: '/repo' }]
     const { launchAgentInNewTab } = await import('./launch-agent-in-new-tab')
 
-    launchAgentInNewTab({ agent: 'codex', worktreeId: 'wt-1' })
+    launchAgentInNewTab({ requestId: 'request-19', agent: 'codex', worktreeId: 'wt-1' })
 
-    expect(mockCreateTab).toHaveBeenCalledWith('wt-1', undefined, undefined, {
-      launchAgent: 'codex',
-      viewMode: 'chat'
-    })
+    expect(mockCreateTab).toHaveBeenCalledWith(
+      'wt-1',
+      undefined,
+      undefined,
+      expect.objectContaining({ launchAgent: 'codex' })
+    )
+    expect(mockCreateTab.mock.calls[0]?.[3]).not.toHaveProperty('viewMode')
     expect(mockWaitForAgentReady).not.toHaveBeenCalled()
   })
 })

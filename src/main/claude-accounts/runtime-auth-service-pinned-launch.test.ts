@@ -1,190 +1,132 @@
-import {
-  cleanupRuntimeAuthTestState,
-  createClaudeAccount,
-  createClaudeCredentialsJson,
-  createElectronMock,
-  createKeychainMock,
-  createManagedClaudeAuth,
-  createOauthRefreshMock,
-  createSettings,
-  createStore,
-  expectedRuntimeConfigDir,
-  resetRuntimeAuthTestState,
-  setPlatform,
-  testState
-} from './runtime-auth-service-test-harness'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { isClaudeAuthSwitchInProgress } from './live-pty-gate'
+import { getDefaultSettings } from '../../shared/constants'
+import type { GlobalSettings } from '../../shared/global-settings-types'
 
-vi.mock('electron', () => createElectronMock())
-
-vi.mock('./oauth-refresh', () => createOauthRefreshMock())
-
-vi.mock('node:os', async () => {
-  const actual = await vi.importActual<typeof import('node:os')>('node:os') // eslint-disable-line @typescript-eslint/consistent-type-imports -- vi.importActual requires inline import()
-  return {
-    ...actual,
-    homedir: () => testState.fakeHomeDir
-  }
-})
-
-vi.mock('./keychain', () => createKeychainMock())
-
-vi.mock('../wsl', () => ({
-  getDefaultWslDistro: () => 'Ubuntu',
-  getWslHome: () => null,
-  toWindowsWslPath: (value: string) => value
+const fakes = vi.hoisted(() => ({
+  host: {
+    prepareLaunch: async () => ({ runtime: 'host', provenance: 'managed:system' }),
+    publish: () => {},
+    systemDefaultHome: () => '/host/.claude',
+    accountHome: (id: string) => `/accounts/${id}`,
+    prepareAccount: async (id: string) => `/accounts/${id}`,
+    removeAccount: async () => {}
+  },
+  loggedIn: new Set<string>()
 }))
 
-const CREDS_A = createClaudeCredentialsJson('a@example.com', 'token-a')
-const CREDS_B = createClaudeCredentialsJson('b@example.com', 'token-b')
+vi.mock('../../shared/app-environment', () => ({
+  getAppEnvironment: () => ({ getPath: () => '/data/orca' })
+}))
+vi.mock('../wsl', () => ({
+  getDefaultWslDistro: () => 'Ubuntu',
+  getWslHome: (distro: string) => `/wsl/${distro}/home`
+}))
+vi.mock('./claude-profile-router', () => ({
+  ClaudeProfileRouter: function ClaudeProfileRouter() {
+    return fakes.host
+  }
+}))
+vi.mock('./claude-profile-wsl-router', () => ({
+  ClaudeWslProfileRouter: function ClaudeWslProfileRouter() {
+    return {}
+  }
+}))
+vi.mock('./claude-profile-installed-router', () => ({
+  installClaudeObservedConfigDirs: () => {},
+  installClaudeProfileRouter: () => {},
+  installClaudeWslProfileRouter: () => {}
+}))
+vi.mock('./claude-account-folder', () => ({
+  claudeStateFile: (home: string) => `${home}/.claude.json`,
+  readClaudeFolderLogin: (stateFile: string) =>
+    fakes.loggedIn.has(stateFile.replace(/\/\.claude\.json$/, '')) ? { email: 'x' } : null
+}))
+vi.mock('./claude-profile-paths', () => ({
+  describeClaudeProfile: (_dataRoot: string, accountId: string) => ({ accountId }),
+  claudeProfileMarkerPath: (profile: { accountId: string }) =>
+    `/accounts/${profile.accountId}/profile.json`
+}))
+vi.mock('node:fs', async () => {
+  const actual = await vi.importActual<typeof import('node:fs')>('node:fs') // eslint-disable-line @typescript-eslint/consistent-type-imports -- vi.importActual requires inline import()
+  return { ...actual, existsSync: () => true }
+})
+const mirrorMock = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('./claude-account-user-settings-mirror', () => ({
+  mirrorUserClaudeSettingsIntoConfigDir: mirrorMock
+}))
 
-async function createPinnedFixture(options: { platform?: NodeJS.Platform } = {}) {
-  setPlatform(options.platform ?? 'win32')
-  const authPathA = createManagedClaudeAuth(testState.userDataDir, 'account-a', CREDS_A)
-  const authPathB = createManagedClaudeAuth(testState.userDataDir, 'account-b', CREDS_B)
-  const store = createStore(
-    createSettings({
-      claudeManagedAccounts: [
-        createClaudeAccount('account-a', authPathA, { email: 'a@example.com' }),
-        createClaudeAccount('account-b', authPathB, { email: 'b@example.com' })
-      ],
-      activeClaudeManagedAccountId: 'account-a',
-      activeClaudeManagedAccountIdsByRuntime: { host: 'account-a', wsl: {} }
-    })
-  )
-  const { ClaudeRuntimeAuthService } = await import('./runtime-auth-service')
-  const service = new ClaudeRuntimeAuthService(store as never)
-  await service.syncForCurrentSelection()
-  return { service, store, authPathB }
+import { ClaudeRuntimeAuthService } from './runtime-auth-service'
+
+const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+
+function service(settingsOverrides: Partial<GlobalSettings> = {}) {
+  Object.defineProperty(process, 'platform', { configurable: true, value: 'win32' })
+  const settings = { ...getDefaultSettings('/home/user'), ...settingsOverrides }
+  return new ClaudeRuntimeAuthService({ getSettings: () => settings })
 }
 
+const pinnedAccount = (id: string) =>
+  ({
+    id,
+    managedAuthRuntime: 'host'
+  }) as unknown as GlobalSettings['claudeManagedAccounts'][number]
+
+beforeEach(() => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  mirrorMock.mockClear()
+  fakes.loggedIn = new Set(['/accounts/account-b'])
+})
+afterEach(() => {
+  Object.defineProperty(process, 'platform', platform)
+  vi.restoreAllMocks()
+})
+
 describe('ClaudeRuntimeAuthService pinned launch', () => {
-  beforeEach(() => {
-    resetRuntimeAuthTestState()
-  })
+  it('launches a pinned account from its own profile home', async () => {
+    const auth = service({ claudeManagedAccounts: [pinnedAccount('account-b')] })
 
-  afterEach(() => {
-    cleanupRuntimeAuthTestState()
-  })
-
-  it('launches a pinned account from its own managed dir and leaves shared runtime state alone', async () => {
-    const { service, store, authPathB } = await createPinnedFixture()
-    const sharedCredentialsPath = join(expectedRuntimeConfigDir(), '.credentials.json')
-    const sharedBefore = readFileSync(sharedCredentialsPath, 'utf-8')
-    const managedBBefore = readFileSync(join(authPathB, '.credentials.json'), 'utf-8')
-    const syncSpy = vi.spyOn(service, 'syncForCurrentSelection')
-    store.updateSettings.mockClear()
-
-    const preparation = await service.prepareForClaudeLaunch(undefined, {
+    const preparation = await auth.prepareForClaudeLaunch(undefined, {
       pinnedAccountId: 'account-b'
     })
 
-    const ownedB = realpathSync(authPathB)
-    expect(preparation.configDir).toBe(ownedB)
-    expect(preparation.envPatch).toEqual({ CLAUDE_CONFIG_DIR: ownedB })
-    expect(preparation.stripAuthEnv).toBe(true)
+    expect(preparation.configDir).toBe('/accounts/account-b')
+    expect(preparation.envPatch).toEqual({ CLAUDE_CONFIG_DIR: '/accounts/account-b' })
     expect(preparation.pinnedAccountId).toBe('account-b')
-    expect(preparation.pinnedFallback).toBeUndefined()
     expect(preparation.provenance).toBe('managed:account-b:pinned')
-    expect(syncSpy).not.toHaveBeenCalled()
-    expect(store.updateSettings).not.toHaveBeenCalled()
-    expect(store.getSettings().activeClaudeManagedAccountId).toBe('account-a')
-    expect(readFileSync(sharedCredentialsPath, 'utf-8')).toBe(sharedBefore)
-    expect(readFileSync(join(authPathB, '.credentials.json'), 'utf-8')).toBe(managedBBefore)
-    expect(isClaudeAuthSwitchInProgress()).toBe(false)
+    expect(preparation.pinnedFallback).toBeUndefined()
+    expect(mirrorMock).toHaveBeenCalledWith('/accounts/account-b')
   })
 
-  it('launches pinned and unpinned tabs on the same account-owned dir', async () => {
-    const { service } = await createPinnedFixture()
+  it('falls back to the routed launch when the pinned account is unknown', async () => {
+    const auth = service({ claudeManagedAccounts: [pinnedAccount('account-b')] })
 
-    const pinned = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: 'account-a' })
-    const unpinned = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: null })
-
-    expect(pinned.configDir).toBe(unpinned.configDir)
-    expect(pinned.configDir).not.toBe(expectedRuntimeConfigDir())
-    expect(pinned.pinnedAccountId).toBe('account-a')
-    expect(pinned.provenance).toBe('managed:account-a:pinned')
-  })
-
-  it('keeps an unpinned launch bound to the account selected at launch', async () => {
-    const { service } = await createPinnedFixture()
-
-    const preparation = await service.prepareForClaudeLaunch(undefined, { pinnedAccountId: null })
-
-    expect(preparation.configDir).not.toBe(expectedRuntimeConfigDir())
-    expect(preparation.pinnedAccountId).toBe('account-a')
-    expect(preparation.provenance).toBe('managed:account-a:pinned')
-  })
-
-  it('falls back to the active account when the pinned account no longer exists', async () => {
-    const { service } = await createPinnedFixture()
-
-    const preparation = await service.prepareForClaudeLaunch(undefined, {
+    const preparation = await auth.prepareForClaudeLaunch(undefined, {
       pinnedAccountId: 'ghost-account'
     })
 
     expect(preparation.pinnedFallback).toBe('account-missing')
-    expect(preparation.pinnedAccountId).toBe('account-a')
-    expect(preparation.configDir).not.toBe(expectedRuntimeConfigDir())
-    expect(preparation.provenance).toBe('managed:account-a:pinned')
+    expect(preparation.pinnedAccountId).toBeUndefined()
+    expect(preparation.provenance).toBe('managed:system')
+    expect(mirrorMock).not.toHaveBeenCalled()
   })
 
-  it('falls back when the pinned account has no valid managed credentials', async () => {
-    const { service, authPathB } = await createPinnedFixture()
-    writeFileSync(join(authPathB, '.credentials.json'), 'not json', 'utf-8')
+  it('falls back to the routed launch when the pinned account is not signed in', async () => {
+    fakes.loggedIn = new Set()
+    const auth = service({ claudeManagedAccounts: [pinnedAccount('account-b')] })
 
-    const preparation = await service.prepareForClaudeLaunch(undefined, {
+    const preparation = await auth.prepareForClaudeLaunch(undefined, {
       pinnedAccountId: 'account-b'
     })
 
     expect(preparation.pinnedFallback).toBe('auth-unavailable')
-    expect(preparation.provenance).toBe('managed:account-a:pinned')
-  })
-
-  it('falls back to the active account on macOS (keychain-scoped credentials)', async () => {
-    const { service } = await createPinnedFixture({ platform: 'darwin' })
-
-    const preparation = await service.prepareForClaudeLaunch(
-      { runtime: 'host' },
-      { pinnedAccountId: 'account-b' }
-    )
-
-    expect(preparation.pinnedFallback).toBe('unsupported-runtime')
     expect(preparation.pinnedAccountId).toBeUndefined()
-    expect(preparation.provenance).toBe('managed:account-a')
+    expect(mirrorMock).not.toHaveBeenCalled()
   })
 
-  it('falls back to normal WSL preparation for a WSL runtime target', async () => {
-    const { service } = await createPinnedFixture()
+  it('answers null from resolvePinnedConfigDir for an unknown account', async () => {
+    const auth = service({ claudeManagedAccounts: [pinnedAccount('account-b')] })
 
-    const preparation = await service.prepareForClaudeLaunch(
-      { runtime: 'wsl', wslDistro: 'Ubuntu' },
-      { pinnedAccountId: 'account-b' }
-    )
-
-    expect(preparation.pinnedFallback).toBe('unsupported-runtime')
-    expect(preparation.runtime).toBe('wsl')
-    expect(preparation.pinnedAccountId).toBeUndefined()
-  })
-
-  it('hands a frozen structured session its own account dir without touching shared state', async () => {
-    const { service, store, authPathB } = await createPinnedFixture()
-    const syncSpy = vi.spyOn(service, 'syncForCurrentSelection')
-    store.updateSettings.mockClear()
-
-    await expect(service.resolvePinnedConfigDir('account-b')).resolves.toBe(realpathSync(authPathB))
-    await expect(service.resolvePinnedConfigDir('gone')).resolves.toBeNull()
-
-    expect(syncSpy).not.toHaveBeenCalled()
-    expect(store.updateSettings).not.toHaveBeenCalled()
-  })
-
-  it('answers null for a frozen structured session on macOS, keeping the ambient dir', async () => {
-    const { service } = await createPinnedFixture({ platform: 'darwin' })
-
-    await expect(service.resolvePinnedConfigDir('account-b')).resolves.toBeNull()
+    await expect(auth.resolvePinnedConfigDir('account-b')).resolves.toBe('/accounts/account-b')
+    await expect(auth.resolvePinnedConfigDir('gone')).resolves.toBeNull()
   })
 })

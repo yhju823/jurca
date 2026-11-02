@@ -11,6 +11,22 @@ const signalTarget = valueAfter('--signal-target') ?? 'app'
 const entrypoint = valueAfter('--entrypoint') ?? 'app'
 const intDelivery = valueAfter('--int-delivery') ?? 'foreground-process-group'
 const launcherExecOverlay = args.includes('--launcher-exec-overlay')
+const allEntrypoints = args.includes('--all-entrypoints')
+if (
+  allEntrypoints &&
+  ['--entrypoint', '--signal-target', '--int-delivery', '--launcher-exec-overlay'].some((flag) =>
+    args.includes(flag)
+  )
+) {
+  fail('--all-entrypoints cannot be combined with individual case options')
+}
+const cases = allEntrypoints
+  ? [
+      { entrypoint: 'app', signalTarget: 'app', intDelivery: 'foreground-process-group' },
+      { entrypoint: 'launcher', signalTarget: 'app', intDelivery: 'foreground-process-group' },
+      { entrypoint: 'appimage', signalTarget: 'serving-electron', intDelivery: 'pid' }
+    ]
+  : [{ entrypoint, signalTarget, intDelivery }]
 if (!appImageArg) {
   fail('Usage: run-headless-serve-shutdown-docker.mjs --appimage /path/to/orca.AppImage')
 }
@@ -47,6 +63,9 @@ try {
     'build',
     '--platform',
     platform,
+    ...(process.env.ORCA_SHUTDOWN_FIXTURE_CACHE_IMAGE
+      ? ['--cache-from', process.env.ORCA_SHUTDOWN_FIXTURE_CACHE_IMAGE]
+      : []),
     '-f',
     shutdownDockerfile,
     '-t',
@@ -98,50 +117,52 @@ try {
     ].join(' && ')
   ])
 
-  console.log(
-    JSON.stringify({
-      type: 'appimage_under_test',
-      appImage,
-      sha256,
-      platform,
-      signalTarget,
-      entrypoint,
-      intDelivery,
-      launcherExecOverlay
-    })
-  )
   const failedSignals = []
-  for (const signal of ['INT', 'TERM']) {
-    const result = docker(
-      [
-        'run',
-        '--rm',
-        '--init',
-        '--platform',
+  for (const { entrypoint, signalTarget, intDelivery } of cases) {
+    console.log(
+      JSON.stringify({
+        type: 'appimage_under_test',
+        appImage,
+        sha256,
         platform,
-        '--shm-size',
-        '256m',
-        '--name',
-        `orca-headless-serve-shutdown-${signal.toLowerCase()}-${suffix}`,
-        '-e',
-        `ORCA_SIGNAL_TARGET=${signalTarget}`,
-        '-e',
-        `ORCA_TEST_ENTRYPOINT=${entrypoint}`,
-        '-e',
-        `ORCA_INT_DELIVERY=${intDelivery}`,
-        '-v',
-        `${appImage}:/input/orca.AppImage:ro`,
-        '-v',
-        `${artifactVolume}:/artifacts:ro`,
-        image,
-        signal
-      ],
-      { allowFailure: true }
+        signalTarget,
+        entrypoint,
+        intDelivery,
+        launcherExecOverlay
+      })
     )
-    process.stdout.write(result.stdout)
-    process.stderr.write(result.stderr)
-    if (result.status !== 0) {
-      failedSignals.push(`${signal}:${result.status}`)
+    for (const signal of ['INT', 'TERM']) {
+      const result = docker(
+        [
+          'run',
+          '--rm',
+          '--init',
+          '--platform',
+          platform,
+          '--shm-size',
+          '256m',
+          '--name',
+          `orca-headless-serve-shutdown-${entrypoint}-${signal.toLowerCase()}-${suffix}`,
+          '-e',
+          `ORCA_SIGNAL_TARGET=${signalTarget}`,
+          '-e',
+          `ORCA_TEST_ENTRYPOINT=${entrypoint}`,
+          '-e',
+          `ORCA_INT_DELIVERY=${intDelivery}`,
+          '-v',
+          `${appImage}:/input/orca.AppImage:ro`,
+          '-v',
+          `${artifactVolume}:/artifacts:ro`,
+          image,
+          signal
+        ],
+        { allowFailure: true }
+      )
+      process.stdout.write(result.stdout)
+      process.stderr.write(result.stderr)
+      if (result.status !== 0) {
+        failedSignals.push(`${entrypoint}:${signal}:${result.status}`)
+      }
     }
   }
   if (failedSignals.length > 0) {
@@ -155,7 +176,8 @@ try {
 
 function runDesktopStartupOracle({ image, appImage, platform }) {
   console.log('Running original AppImage desktop startup oracle...')
-  docker([
+  const fuseDevicePresent = existsSync('/dev/fuse')
+  const startupOptions = [
     'run',
     '--rm',
     '--init',
@@ -170,19 +192,52 @@ function runDesktopStartupOracle({ image, appImage, platform }) {
     '256m',
     '--cap-drop',
     'ALL',
+    '--cap-add',
+    'SYS_ADMIN',
+    // Only this oracle needs a nested PID namespace; the restricted CLI cases stay unchanged.
     '--security-opt',
-    'no-new-privileges',
+    'seccomp=unconfined',
+    '--security-opt',
+    'apparmor=unconfined',
+    ...(fuseDevicePresent ? ['--device', '/dev/fuse'] : ['--security-opt', 'no-new-privileges']),
     '--user',
-    'orca',
+    '0',
     '--entrypoint',
     '/usr/local/bin/run-appimage-desktop-startup-case',
     '-e',
     'ORCA_STARTUP_DIAGNOSTICS=1',
     '-v',
-    `${appImage}:/input/orca.AppImage:ro`,
-    image,
-    '/input/orca.AppImage'
-  ])
+    `${appImage}:/input/orca.AppImage:ro`
+  ]
+  const launch = (extraOptions = []) =>
+    docker([...startupOptions, ...extraOptions, image, '/input/orca.AppImage'], {
+      allowFailure: true
+    })
+  let result = launch()
+  process.stdout.write(result.stdout)
+  process.stderr.write(result.stderr)
+  const output = result.stdout + result.stderr
+  // Device access alone does not prove that this fixture may mount the AppImage.
+  if (
+    result.status === 127 &&
+    result.stdout.includes('AppImage desktop launch mode: fuse\n') &&
+    output.includes(
+      'FAIL: desktop launcher exited before the updater-setup-done marker (status=127)'
+    ) &&
+    output.includes('Cannot mount AppImage, please check your FUSE setup.') &&
+    /^\/usr\/bin\/fusermount3?: mount failed: Permission denied\r?$/m.test(output) &&
+    !output.includes('[startup]')
+  ) {
+    console.log(
+      'FUSE mount unavailable (permission denied); trying original AppImage --appimage-extract-and-run in a fresh container.'
+    )
+    result = launch(['-e', 'ORCA_STARTUP_APPIMAGE_EXTRACT_AND_RUN=1'])
+    process.stdout.write(result.stdout)
+    process.stderr.write(result.stderr)
+  }
+  if (result.status !== 0) {
+    fail(`Desktop AppImage startup oracle failed with status ${result.status}`)
+  }
 }
 
 function valueAfter(flag) {
