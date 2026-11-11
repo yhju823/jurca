@@ -19,6 +19,7 @@ import { localPtySpawnCwd } from '../host-env/spawn-cwd'
 import { resolvePtySpawnStartupTarget } from '../spawn-startup-target'
 import { resolvePtySpawnHostEnv } from '../spawn-host-env'
 import { ptySpawnPaneFromIds, stampPtySpawnPaneEnv } from '../spawn-pane-env'
+import { routeClaudeEnvToSystemDefault } from '../../../claude-accounts/environment'
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host'
 import {
   ensureJcodeRuntimeDir,
@@ -121,7 +122,11 @@ export async function prepareRuntimePtySpawn(
       ...(args.placement ? { placement: args.placement } : {})
     }
   }
-  ctx.env = ctx.claudeAuth ? { ...args.env, ...ctx.claudeAuth.envPatch } : args.env
+  ctx.env = ctx.claudeAuth
+    ? ctx.claudeAuth.systemDefault
+      ? routeClaudeEnvToSystemDefault({ ...args.env, ...ctx.claudeAuth.envPatch })
+      : { ...args.env, ...ctx.claudeAuth.envPatch }
+    : args.env
   ctx.requestedAgentTeamsPath = ctx.env?.ORCA_AGENT_TEAMS_TEAM_ID
     ? ctx.env[resolvePathEnvKey(ctx.env, process.platform)]
     : undefined

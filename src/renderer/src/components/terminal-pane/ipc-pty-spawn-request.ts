@@ -161,8 +161,8 @@ export async function spawnIpcPty(
     ...(telemetry ? { telemetry } : {}),
     ...(agentLaunch && !admittedSessionId ? { agentLaunch } : {})
   })) as IpcPtySpawnResponse
-  // Why: a reattach/cold restore did not launch under the account we can see now.
-  if (result.launchedClaudeAccountId && !result.isReattach && !result.coldRestore) {
+  // Why: a reattach did not launch Claude; a cold restore did, so its account is the truth.
+  if (result.launchedClaudeAccountId && !result.isReattach) {
     recordClaudeLaunchedAccount(result.id, {
       accountId: result.launchedClaudeAccountId,
       pinned: result.launchedClaudeAccountPinned === true

@@ -100,6 +100,20 @@ export class ClaudeRuntimeAuthService {
     if (account.managedAuthRuntime === 'wsl') {
       return { fallback: 'unsupported-runtime' }
     }
+    // Why: a login shared with ~/.claude has no own folder; run it on System default instead of the active account.
+    if (this.router.coveredBySystemDefault(accountId)) {
+      return {
+        configDir: this.router.systemDefaultHome(),
+        runtime: 'host',
+        wslDistro: null,
+        wslLinuxConfigDir: null,
+        envPatch: {},
+        provenance: `system:${accountId}:pinned`,
+        launchedAccountId: accountId,
+        pinnedAccountId: accountId,
+        systemDefault: true
+      }
+    }
     const home = this.router.accountHome(accountId)
     if (!readClaudeFolderLogin(claudeStateFile(home))) {
       return { fallback: 'auth-unavailable' }

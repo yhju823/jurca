@@ -18,15 +18,27 @@ import { usageStripCopy } from './usage-strip-copy'
 import { formatUsageResetCountdown } from './reset-countdown'
 import { cn } from '@/lib/utils'
 
-type UsageSection = { label: string; window: RateLimitWindow }
+type UsageSection = { label: string; window: RateLimitWindow; isFable: boolean }
 export type UsageProvider = ProviderRateLimits
 
 export const usageSections = (provider: ProviderRateLimits): UsageSection[] =>
   getWindowSections(provider).flatMap((section) =>
-    section.window ? [{ label: section.label, window: section.window }] : []
+    section.window
+      ? [
+          {
+            label: section.label,
+            window: section.window,
+            isFable: section.window === provider.fableWeekly
+          }
+        ]
+      : []
   )
 
 const localizedWindowLabel = (section: UsageSection): string => {
+  // Why: Fable's weekly window shares the 7-day duration; label it by name so the card doesn't show two weekly rows.
+  if (section.isFable) {
+    return section.label
+  }
   const fixedLabel = formatWindowLabel(section.window.windowMinutes)
   if (fixedLabel === '5h') {
     return usageStripCopy.window('5h')

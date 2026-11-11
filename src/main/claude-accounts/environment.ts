@@ -90,3 +90,18 @@ function isAuthLikeCustomHeaders(value: string | undefined): boolean {
   }
   return /authorization|x-api-key|api-key|bearer/i.test(value)
 }
+
+// Why: a System default launch must not inherit Orca's routed config dir or pointer.
+export function routeClaudeEnvToSystemDefault(env: Record<string, string>): Record<string, string> {
+  const routed = { ...env }
+  delete routed[CLAUDE_PROFILE_POINTER_ENV]
+  if (routed.CLAUDE_CONFIG_DIR === env[CLAUDE_INJECTED_CONFIG_DIR_ENV]) {
+    delete routed.CLAUDE_CONFIG_DIR
+  }
+  delete routed[CLAUDE_INJECTED_CONFIG_DIR_ENV]
+  const userConfigDir = env[CLAUDE_USER_CONFIG_DIR_ENV]
+  if (userConfigDir) {
+    routed.CLAUDE_CONFIG_DIR = userConfigDir
+  }
+  return routed
+}

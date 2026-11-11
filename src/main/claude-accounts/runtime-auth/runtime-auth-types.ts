@@ -15,6 +15,8 @@ export type ClaudeRuntimeAuthPreparation = {
   pinnedAccountId?: string
   /** Set when a requested pin could not be honored and the launch used the active account. */
   pinnedFallback?: ClaudePinnedLaunchFallback
+  /** Launch on the System default login: strip Orca's routed CLAUDE_CONFIG_DIR and profile pointer from the inherited env. */
+  systemDefault?: boolean
 }
 
 export type ClaudePinnedLaunchFallback =

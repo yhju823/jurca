@@ -7,11 +7,13 @@ const fakes = vi.hoisted(() => ({
     prepareLaunch: async () => ({ runtime: 'host', provenance: 'managed:system' }),
     publish: () => {},
     systemDefaultHome: () => '/host/.claude',
+    coveredBySystemDefault: (id: string) => fakes.systemCovered.has(id),
     accountHome: (id: string) => `/accounts/${id}`,
     prepareAccount: async (id: string) => `/accounts/${id}`,
     removeAccount: async () => {}
   },
-  loggedIn: new Set<string>()
+  loggedIn: new Set<string>(),
+  systemCovered: new Set<string>()
 }))
 
 vi.mock('../../shared/app-environment', () => ({
@@ -75,6 +77,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   mirrorMock.mockClear()
   fakes.loggedIn = new Set(['/accounts/account-b'])
+  fakes.systemCovered = new Set()
 })
 afterEach(() => {
   Object.defineProperty(process, 'platform', platform)
@@ -122,6 +125,20 @@ describe('ClaudeRuntimeAuthService pinned launch', () => {
     expect(preparation.pinnedFallback).toBe('auth-unavailable')
     expect(preparation.pinnedAccountId).toBeUndefined()
     expect(mirrorMock).not.toHaveBeenCalled()
+  })
+
+  it('launches a pinned account covered by System default on the System default home', async () => {
+    fakes.systemCovered = new Set(['account-b'])
+    const auth = service({ claudeManagedAccounts: [pinnedAccount('account-b')] })
+
+    const preparation = await auth.prepareForClaudeLaunch(undefined, {
+      pinnedAccountId: 'account-b'
+    })
+
+    expect(preparation.systemDefault).toBe(true)
+    expect(preparation.configDir).toBe('/host/.claude')
+    expect(preparation.launchedAccountId).toBe('account-b')
+    expect(preparation.pinnedFallback).toBeUndefined()
   })
 
   it('answers null from resolvePinnedConfigDir for an unknown account', async () => {
